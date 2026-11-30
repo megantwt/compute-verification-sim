@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Compute Verification Simulator{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="{{ url_for('game') }}"><i class="ti ti-radar-2" aria-hidden="true"></i> Compute verification · war room</a>
+      <nav>
+        <a href="{{ url_for('game') }}" class="{{ 'on' if request.endpoint == 'game' }}">Game</a>
+        <a href="{{ url_for('methods') }}" class="{{ 'on' if request.endpoint == 'methods' }}">Checks explained</a>
+        <a href="{{ url_for('limits') }}" class="{{ 'on' if request.endpoint == 'limits' }}">Limits and assumptions</a>
+      </nav>
+    </header>
+    {% block main %}{% endblock %}
+    <footer class="foot">
+      A teaching simulation based on Baker, Kulp, Marks, Brundage and Heim,
+      <a href="https://arxiv.org/abs/2507.15916">Verifying International Agreements on AI</a> (RAND, 2025).
+      Numbers are illustrative, not empirical estimates.
+    </footer>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

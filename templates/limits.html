@@ -1,0 +1,60 @@
+{% extends "layout.html" %}
+{% block title %}Limits and assumptions · Compute Verification Simulator{% endblock %}
+{% block main %}
+<h1>Limits and assumptions</h1>
+<p class="dim">What this game leaves out, what verification cannot fix, and every number the model uses.</p>
+
+<h2>What verification cannot fix: the counting rule</h2>
+<p>Even a perfect record of what every chip did does not settle how training compute should be counted. For mixture-of-experts models, for example, counting active parameters, total parameters or a dense-equivalent figure can give very different totals for the same training run. A threshold can be fully verified and still be gamed if the counting rule leaves room for choice.</p>
+
+<h2>Not covered: checking what a model can do (subgoal 1B)</h2>
+<p>Baker et al. split verification into checking that declared uses are accurate (1A), that declared models have the required properties such as passing evaluations (1B), and that nothing is undeclared (2A, 2B). This game covers 1A, 2A and 2B. Verifying 1B means testing the model itself with capability evaluations, while dealing with test evasion and with keeping model weights confidential. It depends on 1A: you can only trust an evaluation of a model you know is the one that was trained.</p>
+
+<h2>A state is a harder Prover than a company</h2>
+<p>In the international scenario, State A can tamper with its own chips (forged chip seals and snapshots pass {{ (P.SCENARIOS['int']['tamper'] * 100) | round | int }}% of the time) and keep staff quiet (lower leak and interview-slip rates). Real states may be more or less capable than this.</p>
+
+<h2>Distillation and other evasions not modelled</h2>
+<p>A Prover could train one model, then distil its knowledge into a genuinely fresh model, breaking the snapshot link without forging anything. The game also leaves out chip smuggling, cloud rental abroad, algorithmic efficiency gains that make energy a weaker proxy for compute, and training many small runs that each stay under the line.</p>
+
+<h2>Mechanisms left out</h2>
+<p>Ansari (2026) lists 20 hardware-level governance mechanisms. The game includes the ones that fit its story of one Prover hiding chips it already owns. It leaves out cloud provider metadata and billing records, know-your-customer rules for renting compute, and classifiers that tell AI training apart from other workloads, which matter mainly when the Prover rents compute in the cloud. It also leaves out multiparty cryptographic control of training runs (rated speculative) and enforcement tools such as export controls, remote disablement and chip off-switches, which stop cheating rather than verify it.</p>
+
+<h2>Readiness is simplified</h2>
+<p>Readiness labels and development failure chances are simplifications: Ansari (2026) rates readiness on a four-point scale (currently deployable, near-term, requires R&amp;D, speculative), and the game turns the middle two into a 1-in-6 and a 1-in-3 chance that development fails.</p>
+
+<h2>Who verifies</h2>
+<p>The international scenario has State B verify State A directly, as in bilateral arms-control treaties. Many proposals instead envision an international agency. A neutral agency might be allowed more intrusive access, but it has no intelligence service of its own, so spy findings would be harder to use.</p>
+
+<h2>Permission is fixed, not negotiated</h2>
+<p>State B's {{ P.SCENARIOS['int']['keys'] }} permission keys stand for whatever the treaty allows, like the 18 on-site inspections a year under New START. In reality that level is negotiated, and because treaties are usually mutual, more access for State B also means more access to State B's own facilities.</p>
+
+<h2>The adaptive Prover knows everything</h2>
+<p>The Prover sees the Verifier's full setup, including which developments worked, and picks the best of all 462 hiding plans. This is a deliberate worst case. Treaty verification measures are usually written into the agreement, so the other side does know what checks exist.</p>
+
+<h2>Parameters</h2>
+<p class="dim small">Teaching placeholders chosen to show the qualitative lessons, not empirical estimates. All live in <code>sim/params.py</code>.</p>
+<table class="data">
+  <tr><th>Parameter</th><th>Value</th></tr>
+  <tr><td>Chips the rule allows / chips to hide</td><td>{{ P.LEGAL_CHIPS }} / {{ P.HIDDEN_CHIPS }}</td></tr>
+  <tr><td>Simulated audits per result</td><td>{{ P.RUNS_PER_AUDIT }}</td></tr>
+  <tr><td>Coins (domestic / international)</td><td>{{ P.SCENARIOS['dom']['coins'] }} / {{ P.SCENARIOS['int']['coins'] }}</td></tr>
+  <tr><td>Permission keys (international)</td><td>{{ P.SCENARIOS['int']['keys'] }}</td></tr>
+  <tr><td>Chance a forged chip seal passes (domestic / international)</td><td>{{ P.SCENARIOS['dom']['tamper'] }} / {{ P.SCENARIOS['int']['tamper'] }}</td></tr>
+  <tr><td>Whistleblower chance per person who knows, per step (dom / int)</td><td>{{ P.SCENARIOS['dom']['leak_per_person'] }} / {{ P.SCENARIOS['int']['leak_per_person'] }}</td></tr>
+  <tr><td>Interview slip chance per person who knows at step 1 (dom / int)</td><td>{{ P.SCENARIOS['dom']['slip_per_person'] }} / {{ P.SCENARIOS['int']['slip_per_person'] }}; × {{ P.INTERVIEW_MULT[1:] | join(' / ') }} by step</td></tr>
+  <tr><td>Registry: chance inspectors disprove a "switched off" claim</td><td>{{ P.REGISTRY_CONFIRM[1:] | join(' / ') }} by step</td></tr>
+  <tr><td>Registry: chance inspections notice moved chips are missing</td><td>{{ P.REGISTRY_FIND_MOVED[1:] | join(' / ') }} by step</td></tr>
+  <tr><td>Signed logs, snapshots and location tracking: share of chips fitted</td><td>{{ P.FEATURE_COVERAGE[1:] | join(' / ') }} by step</td></tr>
+  <tr><td>Network taps: share of cables tapped</td><td>{{ P.TAP_COVERAGE[1:] | join(' / ') }} by step (× {{ P.TAP_UNREG_FACTOR }} for unregistered chips)</td></tr>
+  <tr><td>Power: meter noise (share of site load)</td><td>{{ P.POWER_NOISE[1:] | join(' / ') }} by step; each hidden chip adds {{ P.POWER_PER_CHIP }}; alarm above {{ P.POWER_ALARM_SIGMAS }} × noise</td></tr>
+  <tr><td>Spies: chance of spotting a 5-chip hidden facility</td><td>{{ P.SPY_HIDDEN_CAP[1:] | join(' / ') }} by step, scaled by (chips ÷ 5)<sup>{{ P.SPY_HIDDEN_EXP }}</sup></td></tr>
+  <tr><td>Spies: chance of spotting 5 unregistered chips</td><td>{{ P.SPY_UNREG_CAP[1:] | join(' / ') }} by step, scaled by chips ÷ 5</td></tr>
+  <tr><td>Development failure chance</td><td>Near-term checks 1 in 6 · checks needing R&amp;D 1 in 3</td></tr>
+  <tr><td>People who must know, per hidden chip</td><td>Split 1 · falsify 2 · delete 2 · withhold 2 · unregistered 4 · moved to a secret site 6 · undeclared data centre 8</td></tr>
+</table>
+<h2>Costs</h2>
+<table class="data">
+  <tr><th>Check</th><th>Develop first</th><th>Coins per step</th><th>Keys per step</th></tr>
+  {% for c in checks %}<tr><td>{{ c.name }}</td><td>{{ c.dev or '—' }}</td><td>{{ c.coins }}</td><td>{{ c['keys'] }}</td></tr>{% endfor %}
+</table>
+{% endblock %}

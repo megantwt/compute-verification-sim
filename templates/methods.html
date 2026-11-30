@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% block title %}Checks explained · Compute Verification Simulator{% endblock %}
+{% set LAYERC = {'Baseline': 'var(--l-base)', 'On-chip': 'var(--l-on)', 'Off-chip': 'var(--l-off)', 'Personnel': 'var(--l-per)', 'Intelligence': 'var(--l-int)'} %}
+{% block main %}
+<h1>The Verifier's checks, explained</h1>
+<p class="dim">Checks are grouped into the layers used by Baker et al. (2025): <span style="color:var(--l-on)">on-chip</span>, <span style="color:var(--l-off)">off-chip</span>, <span style="color:var(--l-per)">personnel</span> and <span style="color:var(--l-int)">intelligence</span>. The chip registry is the baseline the others rely on. Readiness follows Ansari (2026)'s feasibility scale where the paper rates a comparable mechanism, and Baker et al. otherwise.</p>
+<div class="pnl small"><span class="rd r-today" style="margin:0"><i></i>Today</span> currently deployable &nbsp; <span class="rd r-near"><i></i>Near-term</span> needs development; in the game it fails 1 time in 6 &nbsp; <span class="rd r-rd"><i></i>Needs R&amp;D</span> requires research; in the game it fails 1 time in 3</div>
+{% for layer, checks in layers if checks %}
+<div class="ghd" style="color:{{ LAYERC[layer] }}">{{ layer }}</div>
+{% for c in checks %}
+<div class="pnl">
+  <div style="font-size:15px"><i class="ti {{ c.icon }}" style="color:{{ LAYERC[layer] }}" aria-hidden="true"></i> {{ c.name }} <span class="rd r-{{ c.ready }}"><i></i>{{ READINESS[c.ready].label }}</span>{% if c.intl_only %} <span class="mono" style="font-size:10px">International only</span>{% endif %}</div>
+  <div class="dim small">{{ c.one }}</div>
+  <dl class="card5">
+    <dt>What it proves</dt><dd>{{ c.card.proves }}</dd>
+    <dt>What it must trust</dt><dd>{{ c.card.trusts }}</dd>
+    <dt>What it exposes</dt><dd>{{ c.card.exposes }}</dd>
+    <dt>When it is available</dt><dd>{{ c.card.available }}</dd>
+    <dt>What beats it</dt><dd>{{ c.card.beaten_by }}</dd>
+  </dl>
+  <div class="dim small" style="margin-top:8px">Readiness: {{ c.ready_note }} Source: {{ c.source }}.</div>
+  <div class="dim small">In the game: {% if c.dev %}{{ c.dev }} coins to develop, then {% endif %}{{ c.coins }} coin{{ 's' if c.coins > 1 }} per step{% if c['keys'] %}, {{ c['keys'] }} permission key{{ 's' if c['keys'] > 1 }} per step internationally{% else %}, no permission keys{% endif %}. Steps: {{ c.steps[1:] | join(' · ') }}.</div>
+</div>
+{% endfor %}
+{% endfor %}
+<h2>Sources</h2>
+<ul class="small">
+  <li>Baker, Kulp, Marks, Brundage and Heim, <a href="https://arxiv.org/abs/2507.15916">Verifying International Agreements on AI</a> (RAND, 2025).</li>
+  <li>Ansari, <a href="https://arxiv.org/abs/2604.04712">Hardware-Level Governance of AI Compute: A Feasibility Taxonomy for Regulatory Compliance and Treaty Verification</a> (2026).</li>
+  <li>Shavit, What does it take to catch a Chinchilla? Verifying rules on large-scale neural network training via compute monitoring (2023).</li>
+</ul>
+{% endblock %}
