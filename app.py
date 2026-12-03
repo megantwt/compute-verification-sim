@@ -7,11 +7,14 @@ import json
 
 from flask import Flask, abort, jsonify, render_template, request
 
+import theme
 from sim import audit, estimate as E, params as P
 from sim.content import CHECKS, CHECK, CHECK_IDS, LAYERS, READINESS, SCENARIOS, TRICKS, TRICK_IDS
 
 app = Flask(__name__)
 app.json.sort_keys = False  # keep checks and tricks in game order
+app.register_blueprint(theme.bp)
+app.context_processor(theme.context)
 
 
 def scenario_arg(value):

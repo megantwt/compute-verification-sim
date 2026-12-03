@@ -1,4 +1,4 @@
-// Compute Verification Simulator: game front end (mission-control theme).
+// Compute Verification Simulator: game front end. Styling comes from design tokens (style.css).
 // Detection numbers come from the Flask API (sim/ package).
 
 const ICON_CHIP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>';
@@ -106,8 +106,8 @@ function avatars(me) {
 }
 
 function mission(colour, steps, goal, short) {
-  if (st.hideMission[st.stage]) return `<div class="pnl mission" style="border-color:${colour}55"><div class="hd"><span class="mono" style="color:${colour}">Your mission</span><span class="dim small">${short}</span><button onclick="toggleMission()">Show</button></div></div>`;
-  return `<div class="pnl mission" style="border-color:${colour}55"><div class="hd"><span class="mono" style="color:${colour}">Your mission</span><button onclick="toggleMission()">Hide</button></div>
+  if (st.hideMission[st.stage]) return `<div class="pnl mission" style="border-color:color-mix(in oklab, ${colour} 35%, transparent)"><div class="hd"><span class="mono" style="color:${colour}">Your mission</span><span class="dim small">${short}</span><button onclick="toggleMission()">Show</button></div></div>`;
+  return `<div class="pnl mission" style="border-color:color-mix(in oklab, ${colour} 35%, transparent)"><div class="hd"><span class="mono" style="color:${colour}">Your mission</span><button onclick="toggleMission()">Hide</button></div>
     <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol><div class="goal"><span style="color:var(--grn)">Goal:</span> ${goal}</div></div>`;
 }
 
@@ -126,10 +126,10 @@ function outcome(res) {
   }
   const a = Math.round(e.any * 100), p = Math.round(e.proven * 100), sus = a - p, n = 100 - a;
   if (intl && sus >= 1) {
-    h += `<div class="sbar">${p ? `<div style="width:${p}%;background:rgba(56,217,150,.35)">${p >= 8 ? p + '%' : ''}</div>` : ''}<div style="width:${sus}%;background:rgba(242,169,59,.35)">${sus >= 8 ? sus + '%' : ''}</div>${n ? `<div style="width:${n}%;background:rgba(129,147,176,.15);color:var(--dim)">${n >= 16 ? 'Not detected ' + n + '%' : ''}</div>` : ''}</div>
+    h += `<div class="sbar">${p ? `<div style="width:${p}%;background:color-mix(in oklab, var(--grn) 35%, transparent)">${p >= 8 ? p + '%' : ''}</div>` : ''}<div style="width:${sus}%;background:color-mix(in oklab, var(--amb) 35%, transparent)">${sus >= 8 ? sus + '%' : ''}</div>${n ? `<div style="width:${n}%;background:color-mix(in oklab, var(--dim) 15%, transparent);color:var(--dim)">${n >= 16 ? 'Not detected ' + n + '%' : ''}</div>` : ''}</div>
       <div class="mono" style="font-size:10px">Green: proven, evidence ${s.verifier} can show · Amber: suspected only, from spies whose evidence can't be shown · Grey: not detected</div>`;
   } else {
-    h += `<div class="sbar">${a ? `<div style="width:${a}%;background:rgba(56,217,150,.35)">${a >= 8 ? 'Caught ' + a + '%' : ''}</div>` : ''}${n ? `<div style="width:${n}%;background:rgba(129,147,176,.15);color:var(--dim)">${n >= 16 ? 'Not detected ' + n + '%' : ''}</div>` : ''}</div>`;
+    h += `<div class="sbar">${a ? `<div style="width:${a}%;background:color-mix(in oklab, var(--grn) 35%, transparent)">${a >= 8 ? 'Caught ' + a + '%' : ''}</div>` : ''}${n ? `<div style="width:${n}%;background:color-mix(in oklab, var(--dim) 15%, transparent);color:var(--dim)">${n >= 16 ? 'Not detected ' + n + '%' : ''}</div>` : ''}</div>`;
   }
   h += `<div class="dim small" style="margin-top:6px">Checked against ${res.runs} simulated audits, which caught it ${pc(res.any)} of the time.</div>`;
   return h;
@@ -184,25 +184,26 @@ function render() {
   const s = S(); let h = '';
 
   if (st.stage === 'brief') {
-    h += `<div class="mono" style="margin-bottom:8px">Briefing · ${s.name}</div>
-      <div class="grid2" style="margin-bottom:8px">
-        <div class="pnl amb"><div style="display:flex;gap:10px;align-items:center"><div class="hex p">${st.sc === 'int' ? 'A' : 'Co'}</div><div><div class="mono" style="color:var(--amb)">The Prover</div><div>${s.prover_tag}</div></div></div>
-          <p class="small" style="margin:8px 0 0">Must prove it is following the rules, and has every reason to cheat if it thinks it can get away with it.</p></div>
-        <div class="pnl blu"><div style="display:flex;gap:10px;align-items:center"><div class="hex v">${st.sc === 'int' ? 'B' : 'Rg'}</div><div><div class="mono" style="color:var(--blu)">The Verifier</div><div>${s.verifier_tag}</div></div></div>
-          <p class="small" style="margin:8px 0 0">Checks the Prover's claims without simply taking its word for it.</p></div>
+    const I = window.ILL;
+    h += `<div class="mono" style="margin-bottom:10px">Briefing · ${s.name}</div>
+      <div class="bento">
+        <div class="pnl amb span3">${I.prover()}<div class="mono" style="color:var(--amb)">The Prover</div><div class="t-title">${s.prover_tag}</div>
+          <p class="small dim grow" style="margin:6px 0 0">Must prove it is following the rules, and has every reason to cheat if it thinks it can get away with it.</p></div>
+        <div class="pnl blu span3">${I.verifier()}<div class="mono" style="color:var(--blu)">The Verifier</div><div class="t-title">${s.verifier_tag}</div>
+          <p class="small dim grow" style="margin:6px 0 0">Checks the Prover's claims without simply taking its word for it.</p></div>
+        <p class="dim small span6" style="margin:0">Prover and Verifier are the terms researchers working on AI verification use. You will play both sides.</p>
+        <div class="pnl span2">${I.training()}<div class="t-title">AI is trained on chips</div><div class="dim small">Training a frontier AI model takes huge numbers of specialised chips running for months. In this game, each chip stands for thousands of real ones.</div></div>
+        <div class="pnl span2">${I.rule()}<div class="t-title">The rule</div><div class="dim small">${s.rule}</div></div>
+        <div class="pnl span2">${I.layers()}<div class="t-title">Verification</div><div class="dim small">Nobody can simply look inside a data centre and count. Verification means checks that let the Verifier test the claim without trusting the Prover. Checks come in groups: <span style="color:var(--l-on)">on-chip</span> (built into the chips), <span style="color:var(--l-off)">off-chip</span> (devices around the chips), <span style="color:var(--l-per)">personnel</span> (the people involved), plus the chip registry${s.spies ? ' and <span style="color:var(--l-int)">intelligence</span>' : ''}.</div></div>`;
+    if (st.sc === 'int') h += `<div class="pnl span3" style="border-color:color-mix(in oklab, var(--vio) 45%, transparent)">${I.treaty()}<div class="t-title">Why international is harder</div><div class="dim small">A regulator can legally walk into a company's data centre. State B can't walk into State A's: its inspectors can only do what the treaty allows, like the 18 on-site inspections a year the US and Russia allowed each other under the New START nuclear treaty. State A can also tamper with its own chips and keep its staff quiet.</div></div>`;
+    h += `<div class="pnl ${st.sc === 'int' ? 'span3' : 'span6'}">${I.loop()}<div class="t-title">How this works</div><div class="dim small grow">${s.Prover} trained a model on 10 chips. The rule allows 5. First you play the Prover and hide the other 5. Then you play the Verifier and spend a limited budget on checks, while the Prover adapts to whatever you build.</div></div>
       </div>
-      <p class="dim small" style="margin:0 0 10px">Prover and Verifier are the terms researchers working on AI verification use. You will play both sides.</p>
-      <div class="pnl"><div style="font-weight:500">AI is trained on chips</div><div class="dim small">Training a frontier AI model takes huge numbers of specialised chips running for months. In this game, each chip stands for thousands of real ones.</div></div>
-      <div class="pnl"><div style="font-weight:500">The rule</div><div class="dim small">${s.rule}</div></div>
-      <div class="pnl"><div style="font-weight:500">Verification</div><div class="dim small">Nobody can simply look inside a data centre and count. Verification means checks that let the Verifier test the claim without trusting the Prover. Checks come in groups: <span style="color:var(--l-on)">on-chip</span> (built into the chips), <span style="color:var(--l-off)">off-chip</span> (devices around the chips), <span style="color:var(--l-per)">personnel</span> (the people involved), plus the chip registry${s.spies ? ' and <span style="color:var(--l-int)">intelligence</span>' : ''}.</div></div>`;
-    if (st.sc === 'int') h += `<div class="pnl" style="border-color:rgba(165,148,255,.45)"><div style="font-weight:500">Why international is harder</div><div class="dim small">A regulator can legally walk into a company's data centre. State B can't walk into State A's: its inspectors can only do what the treaty allows, like the 18 on-site inspections a year the US and Russia allowed each other under the New START nuclear treaty. State A can also tamper with its own chips and keep its staff quiet.</div></div>`;
-    h += `<div class="pnl"><div style="font-weight:500">How this works</div><div class="dim small">${s.Prover} trained a model on 10 chips. The rule allows 5. First you play the Prover and hide the other 5. Then you play the Verifier and spend a limited budget on checks, while the Prover adapts to whatever you build.</div></div>
       <button class="go amb" onclick="go('red')" style="margin-top:6px">Start as the Prover</button>`;
   }
 
   if (st.stage === 'red') {
     const base = C.baseline[st.sc];
-    h += avatars('p') + mission('#f2a93b', [
+    h += avatars('p') + mission('var(--amb)', [
         'Drag your 5 extra chips onto tricks, or tap a trick to add a chip. Tap a placed chip to take it back.',
         'Read the boxes on each trick. <span style="color:var(--grn)">Green</span> says why it is hard to catch. <span style="color:var(--red)">Red</span> says what could catch it, and why putting more chips there is riskier.',
         `Press <b style="font-weight:500">Face the inspection</b>. Today ${s.verifier} only has: ${Object.keys(base).map(id => M(id).name.toLowerCase()).join(', ')}.`],
@@ -212,6 +213,7 @@ function render() {
         <div class="bin" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'${t.id}')">${Array.from({length: st.lay[t.id] || 0}, () => chipI(t.id)).join('') || '<span class="dim small" style="padding:6px">Drop chips here</span>'}</div>
         <div class="gr g"><b>Why it is hard to catch</b>${t.green}</div><div class="gr r"><b>What could catch it</b>${t.red}</div></div>`).join('')}</div>`
       + err() + `<button class="go amb" onclick="runRed()" style="margin-top:12px">${st.busy ? `Running ${C.runs} simulated audits…` : `Face the inspection (${placed()}/5 placed)`}</button>`;
+    if (!st.red && !st.busy) h += `<div class="empty">${window.ILL.emptyInspection()}<div class="t-title">No inspection yet</div><div class="small">Place all 5 chips, then face the inspection to see whether today's checks catch you.</div></div>`;
     if (st.red) {
       h += `<div class="pnl amb" style="margin-top:12px"><div class="mono" style="color:var(--amb)">Inspection result</div>${outcome(st.red)}<div style="margin-top:10px">${proverExplanation(st.red)}</div><div class="small" style="margin-top:10px">${inspectLink(st.red.layout)}</div></div>
         <button class="go" onclick="go('res')">Now switch sides</button>`;
@@ -220,18 +222,18 @@ function render() {
 
   if (st.stage === 'res') {
     const ex = M('taps');
-    h += avatars('v') + mission('#4aa8ff', ['Read how your resources work.', 'Then build your checks on the next screen.'], 'understand what you can spend before you spend it.', 'Read, then build your checks.');
+    h += avatars('v') + mission('var(--blu)', ['Read how your resources work.', 'Then build your checks on the next screen.'], 'understand what you can spend before you spend it.', 'Read, then build your checks.');
     h += `<div class="pnl"><div style="font-weight:500">Coins: you have ${s.coins}</div><div class="dim small">Coins are your budget: money for equipment, staff and development. Spend them by pressing + on a check, or dragging a coin onto it.</div><div style="margin-top:6px">${Array.from({length: s.coins}, () => '<span class="coin"></span>').join('')}</div></div>
       <div class="pnl"><div style="font-weight:500">Steps: more coins, stronger checks</div><div class="dim small">Each check has 3 steps. A step switches on, and turns green, once all its coins are in. Hover over or tap any step to see exactly what it does and costs. Example: network taps with 6 coins in, so the technology is developed and steps 1 and 2 are on.</div><div>${track(ex, 6)}</div></div>
       <div class="pnl"><div style="font-weight:500">Checks that are not built yet</div><div class="dim small">Some checks rely on technology that doesn't exist yet. You first pay development coins (the dashed slots), then pay for steps. <span class="rd r-near" style="margin:0"><i></i>Near-term</span> development fails 1 time in 6. <span class="rd r-rd" style="margin:0"><i></i>Needs R&amp;D</span> development fails 1 time in 3. You find out when the audit runs, and the coins are spent either way. Readiness follows Ansari (2026) and Baker et al. (2025).</div></div>`;
-    if (s.keys !== null) h += `<div class="pnl" style="border-color:rgba(165,148,255,.45)"><div style="font-weight:500">Permission keys: ${s.keys}, used automatically</div><div class="dim small">You don't place keys. They stand for what the treaty lets your inspectors do inside ${s.prover}'s facilities. When a step of an inside check switches on, its keys (the violet slots) are used up automatically. Coins can't buy more. Checks that run from ${s.verifier}, like spies and the tip line, need none, but spy findings can't be shown without exposing sources, so they count as suspicion, not proof.</div><div style="margin-top:6px">${Array.from({length: s.keys}, () => '<span class="key"></span>').join('')}</div></div>`;
+    if (s.keys !== null) h += `<div class="pnl" style="border-color:color-mix(in oklab, var(--vio) 45%, transparent)"><div style="font-weight:500">Permission keys: ${s.keys}, used automatically</div><div class="dim small">You don't place keys. They stand for what the treaty lets your inspectors do inside ${s.prover}'s facilities. When a step of an inside check switches on, its keys (the violet slots) are used up automatically. Coins can't buy more. Checks that run from ${s.verifier}, like spies and the tip line, need none, but spy findings can't be shown without exposing sources, so they count as suspicion, not proof.</div><div style="margin-top:6px">${Array.from({length: s.keys}, () => '<span class="key"></span>').join('')}</div></div>`;
     h += `<div class="pnl"><div style="font-weight:500">How you score</div><div class="dim small">The Prover sees your setup, tries all ${C.layouts} ways of hiding its 5 chips, and picks the one you're least likely to catch. Your score is the chance you catch that plan.</div></div>
       <button class="go" onclick="go('blue')" style="margin-top:6px">Build my checks</button>`;
   }
 
   if (st.stage === 'blue') {
     const left = s.coins - spent(), ku = keysUsed(st.coins);
-    h += avatars('v') + mission('#4aa8ff', [
+    h += avatars('v') + mission('var(--blu)', [
         `Spend your <b style="font-weight:500">${s.coins} coins</b> on checks. Press + or drag a coin onto a check.`,
         'Each check has 3 steps. A step switches on once it is fully paid. <b style="font-weight:500">Hover over a step</b> to see what it does.',
         `Press <b style="font-weight:500">Run the audit</b>. ${s.Prover} sees your setup, tries every way of hiding its 5 chips, and picks the one you're least likely to catch.`],
@@ -250,6 +252,7 @@ function render() {
         <div>${track(m, c)}</div></div>`;
     });
     h += `<button class="go" onclick="runBlue()" style="margin-top:8px">${st.busy ? `Trying all ${C.layouts} hiding plans…` : 'Run the audit'}</button>`;
+    if (!st.last && !st.busy) h += `<div class="empty">${window.ILL.emptyAudit()}<div class="t-title">No audit yet</div><div class="small">Spend your coins, then run the audit. ${s.Prover} will pick the plan you are least likely to catch.</div></div>`;
     if (st.last) {
       const X = st.last;
       h += `<div class="pnl amb" style="margin-top:12px">
@@ -267,7 +270,7 @@ function render() {
   }
 
   if (st.stage === 'debrief') {
-    h += mission('#38d996', ['Read the table: each row is a trick, each column a check working on its own.', 'Then look at the plans the Prover actually used against you.'], 'see where the gaps are, and why layering checks matters.', 'Which check catches which trick.');
+    h += mission('var(--grn)', ['Read the table: each row is a trick, each column a check working on its own.', 'Then look at the plans the Prover actually used against you.'], 'see where the gaps are, and why layering checks matters.', 'Which check catches which trick.');
     h += `<div style="font-size:17px;margin:4px 0 10px">If the Prover hides all 5 chips with this trick, will this check catch it?</div>`;
     if (!st.cov) h += '<p class="dim">Loading…</p>';
     else {

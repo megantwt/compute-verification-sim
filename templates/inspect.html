@@ -22,7 +22,7 @@
   <div class="mono" style="color:{{ 'var(--amb)' if cls else 'var(--dim)' }}">{{ title }}</div>
   <div class="chips">
     {% for c in here %}
-    <div class="ichip" style="animation-delay:{{ loop.index0 * 0.06 }}s;{% if c.role != 'legal' %}border-color:var(--amb);background:rgba(242,169,59,.1){% endif %}">
+    <div class="ichip" style="animation-delay:{{ loop.index0 * 0.06 }}s;{% if c.role != 'legal' %}border-color:var(--amb);background:color-mix(in oklab, var(--amb) 10%, transparent){% endif %}">
       <div class="nm" style="color:{{ 'var(--amb)' if c.role != 'legal' else 'var(--dim)' }}">Chip {{ c.id }}</div>
       <div>{{ ROLE[c.role] }}</div>
       <div class="fx">{% if c.has_log_feature %}<i class="ti ti-notebook" title="Signed logging" aria-label="Signed logging"></i>{% endif %}{% if c.has_snap_feature %}<i class="ti ti-camera" title="Weight snapshots" aria-label="Weight snapshots"></i>{% endif %}{% if c.has_loc_feature %}<i class="ti ti-map-pin" title="Location tracking" aria-label="Location tracking"></i>{% endif %}{% if c.tapped %}<i class="ti ti-plug-connected" title="Tapped cable" aria-label="Tapped cable"></i>{% endif %}{% if not c.registered %}<span class="mono" style="font-size:9.5px;letter-spacing:0">not registered</span>{% endif %}</div>
@@ -45,9 +45,9 @@
   {% if c.fired and c.check == 'intel' %}<span class="badge sus">Suspected</span>{% elif c.fired %}<span class="badge hit">Caught it</span>{% else %}<span class="badge miss">Missed</span>{% endif %}
 </div>
 {% else %}<p class="dim">No checks were funded.</p>{% endfor %}
-{% if d.unfunded_targets.split %}<div class="pnl" style="border-color:rgba(242,169,59,.45)"><b style="font-weight:500;color:var(--amb)">Nothing here targets the split run.</b> <span class="dim small">The split's records are genuine, so none of these checks can tell that two declared models are really one training run. Once weight snapshots exist, they would be the check aimed directly at this trick: chips would fingerprint the model as it trains, showing the second model picking up where the first stopped.</span></div>{% endif %}
-{% if d.unfunded_targets.relocate %}<div class="pnl" style="border-color:rgba(242,169,59,.45)"><b style="font-weight:500;color:var(--amb)">Nothing here is aimed at the moved chips.</b> <span class="dim small">Chip location tracking would be: a registered chip moved to a secret facility answers location challenges too slowly to be where it is registered.</span></div>{% endif %}
-{% if d.unfunded_targets.hidden %}<div class="pnl" style="border-color:rgba(242,169,59,.45)"><b style="font-weight:500;color:var(--amb)">An undeclared data centre is out of reach of most checks.</b> <span class="dim small">Its chips are unregistered and the site has no meters or taps. Only people (whistleblowers, interviews) and, between states, spies can find it.</span></div>{% endif %}
+{% if d.unfunded_targets.split %}<div class="pnl" style="border-color:color-mix(in oklab, var(--amb) 45%, transparent)"><b style="font-weight:500;color:var(--amb)">Nothing here targets the split run.</b> <span class="dim small">The split's records are genuine, so none of these checks can tell that two declared models are really one training run. Once weight snapshots exist, they would be the check aimed directly at this trick: chips would fingerprint the model as it trains, showing the second model picking up where the first stopped.</span></div>{% endif %}
+{% if d.unfunded_targets.relocate %}<div class="pnl" style="border-color:color-mix(in oklab, var(--amb) 45%, transparent)"><b style="font-weight:500;color:var(--amb)">Nothing here is aimed at the moved chips.</b> <span class="dim small">Chip location tracking would be: a registered chip moved to a secret facility answers location challenges too slowly to be where it is registered.</span></div>{% endif %}
+{% if d.unfunded_targets.hidden %}<div class="pnl" style="border-color:color-mix(in oklab, var(--amb) 45%, transparent)"><b style="font-weight:500;color:var(--amb)">An undeclared data centre is out of reach of most checks.</b> <span class="dim small">Its chips are unregistered and the site has no meters or taps. Only people (whistleblowers, interviews) and, between states, spies can find it.</span></div>{% endif %}
 
 <h2>3. How we get the final chance, step by step</h2>
 <div class="pnl">
@@ -76,7 +76,7 @@
       <div class="page {{ 'badseal' if e.seal_ok == False }}"><div class="wk">Week {{ w }}</div><div>{{ 'worked' if e.flop > 0 else 'idle' }}</div>
         <span class="seal" style="background:{{ 'var(--grn)' if e.seal_ok else ('var(--red)' if e.seal_ok == False else 'var(--line2)') }}" title="{{ 'Seal matches' if e.seal_ok else ('Seal does not match' if e.seal_ok == False else 'No seal') }}"></span></div>
       {% else %}
-      <div class="page" style="border-style:dashed;border-color:rgba(255,107,107,.6)"><div class="wk">Week {{ w }}</div><div style="color:var(--red)">removed</div></div>
+      <div class="page" style="border-style:dashed;border-color:color-mix(in oklab, var(--red) 60%, transparent)"><div class="wk">Week {{ w }}</div><div style="color:var(--red)">removed</div></div>
       {% endif %}
     {% endfor %}
     <span class="link"></span><div class="page {{ 'badseal' if y.end_ok == False }}" style="width:46px"><div class="wk">End</div><div style="font-size:9.5px">diary ends here</div>
@@ -114,7 +114,7 @@
   <p class="small" style="margin:10px 0 0">{% if d.model2 | selectattr('linked') | list %}The first photo of the supposedly separate Model-2 points back to Model-1's last photo. So they are one training run, and together they used more chips than the rule allows.{% else %}{{ S.prover }} forged the link, so Model-2 looks like a fresh start. Against a state, snapshots only work if the hardware resists tampering.{% endif %}</p>
 </div>
 {% elif levels.get('snap') %}<p class="dim">Weight snapshots were funded, but none of the chips running the split happened to have the feature in this audit.</p>
-{% else %}<div class="pnl" style="border-color:rgba(242,169,59,.45)"><span class="small">Weight snapshots were not funded, so no photos were taken and the split went unseen. Once this technology exists, it would be aimed directly at this trick.</span></div>{% endif %}
+{% else %}<div class="pnl" style="border-color:color-mix(in oklab, var(--amb) 45%, transparent)"><span class="small">Weight snapshots were not funded, so no photos were taken and the split went unseen. Once this technology exists, it would be aimed directly at this trick.</span></div>{% endif %}
 {% endif %}
 
 <p style="margin-top:20px"><a href="{{ url_for('game') }}">Back to the game</a></p>
