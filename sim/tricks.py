@@ -36,7 +36,7 @@ def _rewrite(db, rng, scenario, chip_id, key, has_log, new_entries):
 
 
 def apply(db, rng, scenario, layout):
-    # Falsify (and moved chips): claim the chip sat idle during the hidden training.
+    # Falsify or delete (and moved chips): claim the chip sat idle during the hidden training.
     for chip_id, key, has_log, _ in _chips(db, "edit") + _chips(db, "relocate"):
         rows = db.execute("SELECT week, run_id FROM logs WHERE chip_id = ? ORDER BY seq", (chip_id,)).fetchall()
         _rewrite(db, rng, scenario, chip_id, key, has_log, [(w, r, 0.0) for w, r in rows])

@@ -62,7 +62,7 @@ def verify_chain(db, chip_id, key):
     return None
 
 
-def check_logs(db, rng, level):
+def check_logs(db, rng, level, scenario="dom"):
     bad = []
     for chip_id, key in db.execute("SELECT id, key FROM chips WHERE has_log_feature = 1").fetchall():
         problem = verify_chain(db, chip_id, key)
@@ -121,7 +121,7 @@ def check_power(db, rng, level):
     # chips only if some are really running there.
     extra = db.execute(
         "SELECT COUNT(*) FROM truth t JOIN chips c ON c.id = t.chip_id "
-        "WHERE c.facility_id = 1 AND t.role IN ('edit', 'delete', 'withhold', 'unreg')").fetchone()[0]
+        "WHERE c.facility_id = 1 AND t.role IN ('edit', 'withhold', 'unreg')").fetchone()[0]
     if extra:
         return True, f"Site used {excess:+.0%} versus declared work. Inspectors followed up and found the extra chips."
     return False, f"Site used {excess:+.0%} versus declared work. Inspectors followed up but found nothing (a false alarm)."
@@ -133,24 +133,34 @@ def _people(db, rng, chance):
     return knowers, hits
 
 
-def check_whistleblowers(db, rng, level, scenario):
-    knowers, hits = _people(db, rng, P.SCENARIOS[scenario]["leak_per_person"] * level)
+def check_insiders(db, rng, level, scenario):
+    """Whistleblower programme plus staff interviews."""
+    from .estimate import insider_chance
+    knowers, hits = _people(db, rng, insider_chance(P.SCENARIOS[scenario], level))
     if hits:
-        return True, f"{hits} of the {knowers} people in on the secret reported it."
-    return False, f"None of the {knowers} people in on the secret came forward."
+        return True, f"{hits} of the {knowers} people in on the secret reported it or slipped up in an interview."
+    return False, f"All {knowers} people in on the secret stayed quiet and kept their stories straight."
 
 
-def check_interviews(db, rng, level, scenario):
-    knowers, hits = _people(db, rng, P.SCENARIOS[scenario]["slip_per_person"] * P.INTERVIEW_MULT[level])
-    if hits:
-        return True, f"{hits} of the {knowers} people in on the secret gave inconsistent answers."
-    return False, f"All {knowers} people in on the secret kept their stories straight."
+def _rented(db):
+    return db.execute("SELECT c.id, c.has_log_feature FROM chips c JOIN truth t ON t.chip_id = c.id WHERE t.role = 'cloud'").fetchall()
+
+
+def check_cloud_customers(db, rng, level):
+    """Field work by cloud providers: each rented chip's booking might be traced to the developer."""
+    rented = _rented(db)
+    traced = sum(1 for _ in rented if rng.random() < P.KYC_PER_CHIP[level])
+    if traced:
+        return True, f"Cloud providers traced {traced} rented chip(s) back to the developer through its front companies."
+    return False, "Cloud providers found no large customers linked to the developer." if not rented else "The front companies passed the providers' customer checks."
 
 
 def check_intelligence(db, rng, level):
     count = lambda role: db.execute("SELECT COUNT(*) FROM truth WHERE role = ?", (role,)).fetchone()[0]
-    hidden, unreg = count("hidden") + count("relocate"), count("unreg")
+    hidden, unreg, rented = count("hidden") + count("relocate"), count("unreg"), count("cloud")
     found = []
+    if rented and rng.random() < P.SPY_CLOUD_CAP[level] * rented / P.HIDDEN_CHIPS:
+        found.append("front companies renting cloud compute for the developer")
     if hidden and rng.random() < P.SPY_HIDDEN_CAP[level] * (hidden / P.HIDDEN_CHIPS) ** P.SPY_HIDDEN_EXP:
         found.append(f"a hidden facility with about {hidden} chip(s)")
     if unreg and rng.random() < P.SPY_UNREG_CAP[level] * unreg / P.HIDDEN_CHIPS:
@@ -167,7 +177,11 @@ def run_all(db, rng, scenario, levels, works):
     if L("reg"):
         out["reg"] = check_registry(db, rng, L("reg"))
     if L("logs"):
-        out["logs"] = check_logs(db, rng, L("logs"))
+        out["logs"] = check_logs(db, rng, L("logs"), scenario)
+        # On a cloud provider's chips, attestation can also show whose workload ran.
+        owners = sum(1 for _, has in _rented(db) if has and rng.random() < P.CLOUD_ATTEST_FACTOR * (1 - P.SCENARIOS[scenario]["tamper"]))
+        if owners:
+            out["logs"] = (True, (out["logs"][1] + " " if out["logs"][0] else "") + f"Attestation on {owners} rented chip(s) showed the workload belonged to the developer.")
     if L("snap"):
         out["snap"] = check_snapshots(db, rng, L("snap"))
     if L("loc"):
@@ -176,10 +190,10 @@ def run_all(db, rng, scenario, levels, works):
         out["taps"] = check_taps(db, rng, L("taps"))
     if L("pow"):
         out["pow"] = check_power(db, rng, L("pow"))
-    if L("wb"):
-        out["wb"] = check_whistleblowers(db, rng, L("wb"), scenario)
-    if L("iv"):
-        out["iv"] = check_interviews(db, rng, L("iv"), scenario)
+    if L("ins"):
+        out["ins"] = check_insiders(db, rng, L("ins"), scenario)
+    if L("kyc"):
+        out["kyc"] = check_cloud_customers(db, rng, L("kyc"))
     if L("intel") and P.SCENARIOS[scenario]["spies"]:
         out["intel"] = check_intelligence(db, rng, L("intel"))
     return out

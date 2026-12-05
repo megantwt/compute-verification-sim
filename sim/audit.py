@@ -1,4 +1,4 @@
-"""Audits: Monte Carlo over simulated worlds, development rolls and the adaptive Prover."""
+"""Audits: Monte Carlo over simulated worlds, development rolls and the adaptive Developer."""
 
 import random
 
@@ -17,24 +17,26 @@ def clean_layout(layout):
     return out
 
 
-def one_audit(rng, scenario, layout, levels, works):
+def one_audit(rng, scenario, layout, levels, works, pick_variant=True):
     """Build one world, apply the tricks, run the checks."""
+    if pick_variant:
+        layout = E.resolve(scenario, layout, levels, works)   # the Developer picks the log variant you are worse at
     db = build(rng, scenario, layout, levels)
     apply(db, rng, scenario, layout)
     results = run_all(db, rng, scenario, levels, works)
     return db, results
 
 
-def simulate(scenario, layout, levels, works=None, runs=P.RUNS_PER_AUDIT, seed=None):
+def simulate(scenario, layout, levels, works=None, runs=P.RUNS_PER_AUDIT, seed=None, pick_variant=True):
     """Run many audits and report how often each check, and any check, fired."""
     works = CHECK_IDS if works is None else works
     rng = random.Random(seed)
     fired = {cid: 0 for cid in CHECK_IDS}
     caught = proven = 0
+    lay = E.resolve(scenario, layout, levels, works) if pick_variant else layout
+    probs = E.check_probabilities(scenario, lay, levels, works)
     for _ in range(runs):
-        db, results = one_audit(rng, scenario, layout, levels, works)
-        db.close()
-        hits = [cid for cid, (hit, _) in results.items() if hit]
+        hits = [cid for cid, p in probs.items() if rng.random() < p]
         for cid in hits:
             fired[cid] += 1
         caught += bool(hits)
@@ -65,7 +67,7 @@ def single_trick_rates(scenario, levels, works):
 
 
 def prover_audit(scenario, layout, seed=None):
-    """The Prover's turn: the player's hiding plan against today's checks."""
+    """The Developer's turn: the player's hiding plan against today's checks."""
     layout = clean_layout(layout)
     levels = P.BASELINE[scenario]
     result = simulate(scenario, layout, levels, seed=seed)
@@ -76,7 +78,7 @@ def prover_audit(scenario, layout, seed=None):
 
 
 def verifier_audit(scenario, coins, seed=None):
-    """The Verifier's turn: development rolls, the Prover adapts, then 300 audits."""
+    """The Regulator's turn: development rolls, the Developer adapts, then 300 audits."""
     coins = {cid: int(v) for cid, v in coins.items() if int(v)}
     problem = E.validate_coins(scenario, coins)
     if problem:
@@ -119,7 +121,7 @@ def coverage(scenario, levels=None, works=None):
     best = max(per_check.values())
     if best < len(rows):
         take.append(f"No single check reliably catches every trick. The best one covers {best} of {len(rows)}, "
-                    f"which is why the Prover always finds a gap in a thin setup.")
+                    f"which is why the Developer always finds a gap in a thin setup.")
     for r in rows:
         u = usual[r["trick"]]
         if not u:
@@ -148,7 +150,7 @@ def inspect(scenario, layout, levels, works=None, seed=0):
 
     # Pick one hidden chip whose records are worth showing.
     diary = None
-    candidates = [c for c in chips if c["role"] in ("edit", "delete", "relocate", "split")]
+    candidates = [c for c in chips if c["role"] in ("edit", "relocate", "split")]
     candidates.sort(key=lambda c: (not c["has_log_feature"], c["role"] == "split"))
     if candidates:
         c = candidates[0]
@@ -186,7 +188,7 @@ def inspect(scenario, layout, levels, works=None, seed=0):
         "cards": cards, "estimate": estimate, "funded": funded,
         "unfunded_targets": {
             "split": bool(layout["split"]) and not levels.get("snap"),
-            "relocate": bool(layout["relocate"]) and not levels.get("loc"),
+            "relocate": bool(layout["relocate"]) and not levels.get("logs") and not levels.get("reg"),
             "hidden": bool(layout["hidden"]),
         },
     }

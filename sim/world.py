@@ -14,7 +14,7 @@ from . import params as P
 
 SCHEMA = open(os.path.join(os.path.dirname(__file__), "schema.sql")).read()
 
-DECLARED, HIDDEN = 1, 2
+DECLARED, HIDDEN, CLOUD = 1, 2, 3
 
 
 def sha(text):
@@ -66,9 +66,11 @@ def build(rng, scenario, layout, levels):
     db.execute("INSERT INTO facilities VALUES (?, ?, ?, ?)", (DECLARED, "Declared data centre", 1, 1 if L("pow") else 0))
     if layout.get("hidden") or layout.get("relocate"):
         db.execute("INSERT INTO facilities VALUES (?, ?, ?, ?)", (HIDDEN, "Undeclared data centre", 0, 0))
+    if layout.get("cloud"):
+        db.execute("INSERT INTO facilities VALUES (?, ?, ?, ?)", (CLOUD, "Cloud provider (rented via front companies)", 0, 0))
 
     roles = ["legal"] * P.LEGAL_CHIPS
-    for trick in ("split", "edit", "delete", "withhold", "unreg", "relocate", "hidden"):
+    for trick in ("split", "edit", "withhold", "unreg", "relocate", "hidden", "cloud"):
         roles += [trick] * int(layout.get(trick, 0))
 
     log_cov = P.FEATURE_COVERAGE[L("logs")]
@@ -77,12 +79,12 @@ def build(rng, scenario, layout, levels):
     loc_cov = P.FEATURE_COVERAGE[L("loc")]
 
     for chip_id, role in enumerate(roles, start=1):
-        registered = role not in ("unreg", "hidden")
-        facility = HIDDEN if role in ("hidden", "relocate") else DECLARED
-        has_log = registered and rng.random() < log_cov
+        registered = role not in ("unreg", "hidden", "cloud")   # rented chips are the provider's, not the developer's
+        facility = HIDDEN if role in ("hidden", "relocate") else CLOUD if role == "cloud" else DECLARED
+        has_log = (registered or role == "cloud") and rng.random() < log_cov
         has_snap = registered and rng.random() < snap_cov
         has_loc = registered and rng.random() < loc_cov
-        if facility == HIDDEN:
+        if facility != DECLARED:
             tapped = False
         elif registered:
             tapped = rng.random() < tap_cov
@@ -127,7 +129,7 @@ def build(rng, scenario, layout, levels):
 
     # Power: hidden chips running at the declared site add load on top of noise.
     if L("pow"):
-        on_site = sum(int(layout.get(t, 0)) for t in ("edit", "delete", "withhold", "unreg"))
+        on_site = sum(int(layout.get(t, 0)) for t in ("edit", "withhold", "unreg"))
         sigma = P.POWER_NOISE[L("pow")]
         measured = 1.0 + P.POWER_PER_CHIP * on_site + rng.gauss(0, sigma)
         db.execute("INSERT INTO readings VALUES (?, 1.0, ?)", (DECLARED, measured))

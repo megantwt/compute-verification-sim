@@ -1,19 +1,50 @@
-// Compute Verification Simulator: game front end (mission-control theme).
+// Compute Verification Simulator: game front end. Styling comes from design tokens (style.css).
 // Detection numbers come from the Flask API (sim/ package).
 
 const ICON_CHIP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>';
-const LAYER_COLOUR = {'Baseline': 'var(--l-base)', 'On-chip': 'var(--l-on)', 'Off-chip': 'var(--l-off)', 'Personnel': 'var(--l-per)', 'Intelligence': 'var(--l-int)'};
+const CHECK_COLOUR = {reg: 'var(--l-on)', pow: 'var(--l-off)', logs: 'var(--l-att)', snap: 'var(--l-int)', ins: 'var(--l-per)', intel: 'var(--vio)'};
+const CC = m => 'var(--txt)';   // checks are no longer colour-coded
+const LAYER_COLOUR = {'Chips': 'var(--l-on)', 'Activity': 'var(--l-off)', 'Training': 'var(--l-int)', 'Cloud': 'var(--l-base)', 'People': 'var(--l-per)'};
 
 let C = null;
 let st = {sc: 'dom', stage: 'brief', lay: {}, red: null, coins: {}, last: null, hist: [], cov: null,
-          err: '', busy: false, drag: null, hideMission: {}};
+          err: '', busy: false, drag: null, hideMission: {}, per: {}};
+// Which scenario each stage plays: the international stage is State B checking State A.
+const STAGE_SC = {brief: 'dom', red: 'dom', res: 'dom', blue: 'dom', intro: 'int', iblue: 'int'};
+// The Regulator's work is kept per scenario, so home and international results both survive.
+function useSc(sc) {
+  if (!sc || st.sc === sc) return;
+  st.per[st.sc] = {coins: st.coins, last: st.last, hist: st.hist, cov: st.cov};
+  st.sc = sc;
+  Object.assign(st, st.per[sc] || {coins: {}, last: null, hist: [], cov: null});
+}
 
 const $ = id => document.getElementById(id);
 const pc = v => Math.round(v * 100) + '%';
+// Detection is never shown as a number: five bands, each with a picture (a gauge for the headline, a five-step bar elsewhere).
+const BANDS = ['Very unlikely', 'Unlikely', 'Even chance', 'Likely', 'Very likely'];
+const BAND_COL = ['#F09595', '#FAC775', '#B4B2A9', '#C0DD97', '#97C459'];
+const bandOf = p => p < .15 ? 0 : p < .35 ? 1 : p < .65 ? 2 : p < .85 ? 3 : 4;
+const bandWord = (p, tail = 'to catch') => `${BANDS[bandOf(p)]}${tail ? ' ' + tail : ''}`;
+function bar5(p, small) {
+  const b = bandOf(p), sz = small ? 'b5 sm' : 'b5';
+  return `<span class="${sz}" role="img" aria-label="${BANDS[b]}">${BANDS.map((_, i) => `<i style="background:${i <= b ? BAND_COL[b] : 'var(--line-ui, var(--line))'}"></i>`).join('')}</span>`;
+}
+function gauge(p, w = 170) {
+  const b = bandOf(p), cx = 85, cy = 90, R = 65, seg = Math.PI / 5;
+  const arc = i => { const a0 = Math.PI - i * seg - .03, a1 = Math.PI - (i + 1) * seg + .03;
+    return `<path d="M${cx + R * Math.cos(a0)} ${cy - R * Math.sin(a0)} A${R} ${R} 0 0 1 ${cx + R * Math.cos(a1)} ${cy - R * Math.sin(a1)}" stroke="${BAND_COL[i]}" stroke-opacity="${i === b ? 1 : .35}"/>`; };
+  const a = Math.PI - (b + .5) * seg, nx = cx + 52 * Math.cos(a), ny = cy - 52 * Math.sin(a);
+  return `<svg class="gauge" width="${w}" height="${w * 100 / 170}" viewBox="0 0 170 100" role="img" aria-label="${BANDS[b]} to catch"><g fill="none" stroke-width="14">${[0, 1, 2, 3, 4].map(arc).join('')}</g>
+    <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="var(--txt)" stroke-width="2.5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="5" fill="var(--txt)"/></svg>`;
+}
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]));
 const S = () => ({...C.scenarios[st.sc], ...C.rules[st.sc]});
-const checks = () => C.checks.filter(m => !m.intl_only || S().spies);
-const M = id => C.checks.find(m => m.id === id);
+// A check's international version (if it has one) replaces its wording, steps and step costs on the international page.
+const mx = m => (m && st.sc === 'int' && m.intl ? {...m, ...m.intl} : m);
+const checks = () => C.checks.filter(m => !m.intl_only || S().spies).map(mx);
+const M = id => mx(C.checks.find(m => m.id === id));
+const stepKeys = (m, step) => (m.step_keys ? m.step_keys[step - 1] : m.keys);
 
 async function api(path, payload) {
   const res = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -27,24 +58,32 @@ async function api(path, payload) {
 const levelOf = (id, c) => { const m = M(id); return c < m.dev ? 0 : Math.min(3, Math.floor((c - m.dev) / m.coins)); };
 const maxCoins = m => m.dev + 3 * m.coins;
 const spent = () => Object.values(st.coins).reduce((a, b) => a + b, 0);
-const keysUsed = co => C.checks.reduce((s, m) => s + m.keys * levelOf(m.id, co[m.id] || 0), 0);
+const keysUsed = co => checks().reduce((s, m) => { let k = 0; for (let i = 1; i <= levelOf(m.id, co[m.id] || 0); i++) k += stepKeys(m, i); return s + k; }, 0);
 const placed = () => C.tricks.reduce((s, t) => s + (st.lay[t.id] || 0), 0);
 const layTxt = l => C.tricks.filter(t => l[t.id]).map(t => `${l[t.id]} chip${l[t.id] > 1 ? 's' : ''} via ${t.name.toLowerCase()}`).join(' + ');
 const failTxt = m => m.ready === 'near' ? '1 in 6' : '1 in 3';
 
 // Navigation
-function go(s) { st.stage = s; st.err = ''; render(); window.scrollTo(0, 0); if (s === 'debrief') loadCoverage(); }
-function setSc(s) { st = {...st, sc: s, lay: {}, red: null, coins: {}, last: null, hist: [], cov: null, err: ''}; render(); if (st.stage === 'debrief') loadCoverage(); }
+function go(s) {
+  const change = () => { useSc(STAGE_SC[s]); if (['res', 'blue', 'intro', 'iblue'].includes(s)) st.lastReg = STAGE_SC[s]; st.stage = s; st.err = ''; render(); window.scrollTo(0, 0); };
+  const morph = (st.stage === 'brief') !== (s === 'brief') && document.startViewTransition && document.documentElement.dataset.motion !== 'off';
+  if (morph) document.startViewTransition(change); else change();
+  if (s === 'debrief') loadCoverage();
+}
+// The debrief can show either scenario's results.
+function setSc(s) { useSc(s); st.err = ''; render(); if (st.stage === 'debrief') loadCoverage(); }
 function toggleMission() { st.hideMission[st.stage] = !st.hideMission[st.stage]; render(); }
 
-// Prover's turn
+// Developer's turn
 function changeChips() { st.red = null; st.err = ''; render(); }
 function addChip(id) {
   if (placed() >= C.hidden_chips) { st.err = 'All 5 chips are placed. Tap a placed chip to take it back first.'; render(); return; }
   st.lay[id] = (st.lay[id] || 0) + 1; changeChips();
 }
 function remChip(id) { if (st.lay[id]) { st.lay[id]--; changeChips(); } }
-function dStart(ev, kind, from) { st.drag = {kind, from}; ev.dataTransfer.setData('text/plain', kind); }
+function dStart(ev, kind, from) { st.drag = {kind, from}; ev.dataTransfer.setData('text/plain', kind); document.documentElement.classList.add('dragging-' + kind); }
+addEventListener('dragend', () => document.documentElement.classList.remove('dragging-chip', 'dragging-coin'));
+addEventListener('drop', () => document.documentElement.classList.remove('dragging-chip', 'dragging-coin'));
 function dOver(ev, el) { ev.preventDefault(); el.classList.add('over'); }
 function dLeave(el) { el.classList.remove('over'); }
 function dDropChip(ev, to) {
@@ -62,7 +101,7 @@ async function runRed() {
   st.busy = false; render();
 }
 
-// Verifier's turn
+// Regulator's turn
 function dDropCoin(ev, id) { ev.preventDefault(); const d = st.drag; st.drag = null; if (d && d.kind === 'coin') addCoin(id); else render(); }
 function addCoin(id) {
   const m = M(id), s = S(); st.err = ''; const c = st.coins[id] || 0;
@@ -70,7 +109,7 @@ function addCoin(id) {
   if (spent() >= s.coins) { st.err = 'You have no coins left. Take coins back from another check first.'; render(); return; }
   const next = {...st.coins, [id]: c + 1};
   if (s.keys !== null && keysUsed(next) > s.keys) {
-    st.err = `That step would use ${m.keys} permission key${m.keys > 1 ? 's' : ''}, and there aren't enough left. The treaty only lets ${s.verifier} do so much inside ${s.prover}'s facilities, and coins can't buy more keys. Free keys by taking coins off another inside check, or use checks that run from ${s.verifier}.`;
+    const nk = keysUsed(next) - keysUsed(st.coins); st.err = `That step would use ${nk} permission key${nk > 1 ? 's' : ''}, and there aren't enough left. The treaty only lets ${s.verifier} do so much inside ${s.prover}'s facilities, and coins can't buy more keys. Free keys by taking coins off another inside check, or use checks that run from ${s.verifier}.`;
     render(); return;
   }
   st.coins = next; render();
@@ -81,7 +120,7 @@ async function runBlue() {
   st.busy = true; st.err = ''; render();
   try {
     st.last = await api('/api/verifier', {coins: st.coins});
-    st.hist.push({est: st.last.estimate, layout: st.last.layout, why: st.last.why});
+    st.hist.push({est: st.last.estimate, layout: st.last.layout, why: st.last.why, singles: st.last.singles});
   } catch (e) { st.err = e.message; }
   st.busy = false; render();
 }
@@ -99,49 +138,51 @@ const chipI = f => `<span class="chip" draggable="true" ondragstart="dStart(even
 function avatars(me) {
   const s = S();
   return `<div class="vs">
-    <div class="av p ${me === 'p' ? 'me' : ''}"><div class="hex p">${st.sc === 'int' ? 'A' : 'Co'}</div><div><div class="mono" style="color:var(--amb)">Prover${me === 'p' ? ' · you' : ''}</div><div>${s.prover_tag}</div></div></div>
+    <div class="av p ${me === 'p' ? 'me' : ''}"><div class="hex p">${st.sc === 'int' ? 'A' : 'Dv'}</div><div><div class="mono" style="color:var(--amb)">Developer${me === 'p' ? ' · you' : ''}</div><div>${s.prover_tag}</div></div></div>
     <div class="mono" style="color:var(--txt)">vs</div>
-    <div class="av v ${me === 'v' ? 'me' : ''}"><div class="hex v">${st.sc === 'int' ? 'B' : 'Rg'}</div><div><div class="mono" style="color:var(--blu)">Verifier${me === 'v' ? ' · you' : ''}</div><div>${s.verifier_tag}</div></div></div>
+    <div class="av v ${me === 'v' ? 'me' : ''}"><div class="hex v">${st.sc === 'int' ? 'B' : 'Rg'}</div><div><div class="mono" style="color:var(--blu)">Regulator${me === 'v' ? ' · you' : ''}</div><div>${s.verifier_tag}</div></div></div>
   </div>`;
 }
 
 function mission(colour, steps, goal, short) {
-  if (st.hideMission[st.stage]) return `<div class="pnl mission" style="border-color:${colour}55"><div class="hd"><span class="mono" style="color:${colour}">Your mission</span><span class="dim small">${short}</span><button onclick="toggleMission()">Show</button></div></div>`;
-  return `<div class="pnl mission" style="border-color:${colour}55"><div class="hd"><span class="mono" style="color:${colour}">Your mission</span><button onclick="toggleMission()">Hide</button></div>
-    <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol><div class="goal"><span style="color:var(--grn)">Goal:</span> ${goal}</div></div>`;
+  if (st.hideMission[st.stage]) return `<div class="pnl mission" ><div class="hd"><span class="m-tag">Your mission</span><span class="dim small">${short}</span><button onclick="toggleMission()">Show</button></div></div>`;
+  return `<div class="pnl mission" ><div class="hd"><span class="m-tag">Your mission</span><button onclick="toggleMission()">Hide</button></div>
+    <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol><div class="goal"><span class="g-lab">Goal</span>${goal.charAt(0).toUpperCase() + goal.slice(1)}</div></div>`;
 }
 
-function readiness(m) { const r = C.readiness[m.ready]; return `<span class="rd r-${m.ready}" title="${esc(m.ready_note)}"><i></i>${r.label}</span>`; }
+// One mission card per pre-briefing: the brief, then numbered modules that match the cards below.
+function num(n) { return `<span class="mod-n">${n}</span>`; }
+function brief(colour, label, title, text, mods, goal, ill) {
+  const hd = `<div class="hd"><span class="m-tag">${label}</span><button onclick="toggleMission()">${st.hideMission[st.stage] ? 'Show' : 'Hide'}</button></div>`;
+  if (st.hideMission[st.stage]) return `<div class="pnl mission">${hd}</div>`;
+  const top = `<div class="t-title" style="margin-top:8px">${title}</div><div class="dim small" style="margin-top:6px">${text}</div>`;
+  return `<div class="pnl mission">${hd}${ill ? `<div class="row-ill brief-ill">${ill}<div>${top}</div></div>` : top}
+    <div class="small" style="margin-top:12px">Read the ${mods.length} modules below:</div>
+    <ul class="mods">${mods.map((x, i) => `<li>${num(i + 1)}<span>${x}</span></li>`).join('')}</ul>
+    <div class="goal"><span class="g-lab">How you win</span>${goal.charAt(0).toUpperCase() + goal.slice(1)}</div></div>`;
+}
+
+function readiness(m) { if (m.ready !== 'today') return ''; const r = C.readiness[m.ready]; return `<span class="rd r-${m.ready}" title="${esc(m.ready_note)}"><i></i>${r.label}</span>`; }
 
 // The step-by-step probability, from the closed-form calculation, checked against the simulation.
 function outcome(res) {
   const s = S(), e = res.estimate, intl = st.sc === 'int';
-  const miss = e.parts.map(x => 1 - x.p);
-  let h = `<div class="mono" style="margin-bottom:4px">How we get the final chance, step by step</div>`;
-  if (!e.parts.length) h += `<div class="row"><span>None of the checks in place can see this plan at all.</span><span class="v">0%</span></div>`;
-  e.parts.forEach((x, i) => { h += `<div class="row"><span>${i + 1}. Chance that ${esc(x.label.charAt(0).toLowerCase() + x.label.slice(1))}${x.suspicion ? ' <span class="dim">(suspicion only)</span>' : ''}</span><span class="v" style="color:var(--blu)">${pc(x.p)}</span></div>`; });
-  if (e.parts.length) {
-    h += `<div class="row"><span>${e.parts.length + 1}. Chance every check misses: ${miss.map(pc).join(' × ')}</span><span class="v">${pc(e.miss)}</span></div>`;
-    h += `<div class="row"><span>${e.parts.length + 2}. Chance ${s.prover} is caught: 100% − ${pc(e.miss)}</span><span class="v" style="color:var(--grn);font-size:15px">${pc(e.any)}</span></div>`;
-  }
-  const a = Math.round(e.any * 100), p = Math.round(e.proven * 100), sus = a - p, n = 100 - a;
-  if (intl && sus >= 1) {
-    h += `<div class="sbar">${p ? `<div style="width:${p}%;background:rgba(56,217,150,.35)">${p >= 8 ? p + '%' : ''}</div>` : ''}<div style="width:${sus}%;background:rgba(242,169,59,.35)">${sus >= 8 ? sus + '%' : ''}</div>${n ? `<div style="width:${n}%;background:rgba(129,147,176,.15);color:var(--dim)">${n >= 16 ? 'Not detected ' + n + '%' : ''}</div>` : ''}</div>
-      <div class="mono" style="font-size:10px">Green: proven, evidence ${s.verifier} can show · Amber: suspected only, from spies whose evidence can't be shown · Grey: not detected</div>`;
-  } else {
-    h += `<div class="sbar">${a ? `<div style="width:${a}%;background:rgba(56,217,150,.35)">${a >= 8 ? 'Caught ' + a + '%' : ''}</div>` : ''}${n ? `<div style="width:${n}%;background:rgba(129,147,176,.15);color:var(--dim)">${n >= 16 ? 'Not detected ' + n + '%' : ''}</div>` : ''}</div>`;
-  }
-  h += `<div class="dim small" style="margin-top:6px">Checked against ${res.runs} simulated audits, which caught it ${pc(res.any)} of the time.</div>`;
+  let h = `<div class="score"><div>${gauge(e.any)}</div><div><div class="mono dim">Your chance of catching ${s.prover}</div><div class="score-w" style="color:${BAND_COL[bandOf(e.any)]}">${bandWord(e.any)}</div>
+    ${intl && e.proven < e.any - .01 ? `<div class="dim small">With proof you can show: ${bandWord(e.proven, '').toLowerCase()}. The rest is suspicion from spies, whose evidence can't be shared.</div>` : ''}</div></div>`;
+  h += `<div class="mono" style="margin:12px 0 4px">Which checks could catch this plan</div>`;
+  if (!e.parts.length) h += `<div class="row"><span>None of the checks in place can see this plan at all.</span>${bar5(0, 1)}</div>`;
+  e.parts.forEach(x => { h += `<div class="row"><span>${esc(x.label)}${x.suspicion ? ' <span class="dim">(suspicion only)</span>' : ''}</span><span class="row-b">${bar5(x.p, 1)}<span class="dim small">${BANDS[bandOf(x.p)]}</span></span></div>`; });
+  h += `<div class="dim small" style="margin-top:6px">Each check gets its own chance; together they add up to the overall chance above. Checked against ${res.runs} simulated audits.</div>`;
   return h;
 }
 
 function proverExplanation(res) {
   const lay = res.layout, e = res.estimate, used = C.tricks.filter(t => lay[t.id]);
   let h = '';
-  if (e.any < 0.05 && lay.split) {
-    h += `<p>Today, nothing can see the split. Every record is genuine, and no check in place asks whether two declared models are secretly one training run. This is exactly the gap weight snapshots are meant to close: once chips fingerprint the model as it trains, inspectors could see the second model pick up where the first stopped.</p>`;
-  } else if (e.any < 0.05) {
-    h += `<p>Today's checks can barely see this plan. The tricks you chose sit outside what the registry and whistleblowers can reach.</p>`;
+  if (e.any < 0.15 && lay.split) {
+    h += `<p>Today, nothing can see the split. Every log is genuine, and no check in place asks whether two declared runs are secretly one. This is exactly the gap proof of training is meant to close: once chips fingerprint the model as it trains, inspectors could see the second run pick up where the first stopped.</p>`;
+  } else if (e.any < 0.15) {
+    h += `<p>Today's checks can barely see this plan. The tricks you chose sit outside what the registry, power meters and insider reporting can reach.</p>`;
   }
   h += used.map(t => `<div class="small" style="margin-top:4px"><b style="font-weight:500">${t.name}:</b> <span class="dim">${t.why}</span></div>`).join('');
   return h;
@@ -151,32 +192,244 @@ function inspectLink(layout, coins, works) {
   const q = new URLSearchParams({scenario: st.sc, layout: JSON.stringify(layout)});
   if (coins) q.set('coins', JSON.stringify(coins));
   if (works) q.set('works', JSON.stringify(works));
-  return `<a href="/inspect?${q}" target="_blank">See how this was worked out</a> <span class="dim small">(the chips, each check, and the records)</span>`;
+  return `<a href="/inspect?${q}" target="_blank">See how this was worked out</a> <span class="dim small">(the chips, each check, and the logs)</span>`;
 }
 
-function track(m, c) {
-  const s = S(); let h = '', used = c;
-  const keysTxt = m.keys ? (s.keys !== null ? ` + ${m.keys} permission key${m.keys > 1 ? 's' : ''}, used automatically` : '') : (s.keys !== null ? ', no keys needed' : '');
-  if (m.dev) {
-    const f = Math.min(used, m.dev); used -= f;
-    h += `<span class="grp dev" tabindex="0">${Array.from({length: m.dev}, (_, i) => `<span class="sock ${i < f ? 'f' : ''}"></span>`).join('')}<span class="n">R&amp;D</span><span class="tip"><b>Develop the technology first</b><br>${m.dev_help}<span class="c">Cost: ${m.dev} coins</span></span></span>`;
-  }
-  for (let step = 1; step <= 3; step++) {
-    const f = Math.max(0, Math.min(used, m.coins)); used -= f; const live = f === m.coins && c >= m.dev;
-    let extra = '';
-    if (m.size && C.strips[st.sc][m.id]) {
-      const v = C.strips[st.sc][m.id][step];
-      extra = `<span class="c">At this step: ${m.id === 'pow' ? 'extra chips at a declared site' : 'chips in an undeclared data centre'}: 1 chip caught ${pc(v[0])}, 3 chips ${pc(v[1])}, 5 chips ${pc(v[2])}.</span>`;
-    }
-    h += `<span class="grp ${live ? 'live' : ''}" tabindex="0">${Array.from({length: m.coins}, (_, i) => `<span class="sock ${i < f ? 'f' : ''}"></span>`).join('')}${s.keys !== null ? Array.from({length: m.keys}, () => `<span class="sock k ${live ? 'f' : ''}"></span>`).join('') : ''}<span class="n">${step}</span><span class="tip"><b>Step ${step}: ${m.steps[step]}</b><br>${m.step_help[step]}${extra}<span class="c">Cost: ${m.coins} coin${m.coins > 1 ? 's' : ''}${keysTxt}</span></span></span>`;
+const STRIP_LABEL = {pow: 'extra chips at a registered site', intel: 'chips in a hidden data centre', kyc: 'chips rented through front companies', ins: 'unregistered chips (4 people in on each)'};
+// ---- Live tracker: how often each hiding technique would be caught with the current coins ----
+function trackerVals() {
+  const T = C.tracker[st.sc];
+  return T.table[T.checks.map(id => levelOf(id, st.coins[id] || 0)).join('')];
+}
+function trackerView() {
+  const v = trackerVals().map(x => x / 100), low = Math.min(...v);
+  const anyRD = checks().some(m => m.dev && levelOf(m.id, st.coins[m.id] || 0));
+  let h = `<div class="mono" style="margin-bottom:2px">Your overall chance of catching them</div>
+    <div class="trk-g">${gauge(low, 150)}<div class="score-w" style="color:${BAND_COL[bandOf(low)]}">${bandWord(low)}</div></div>
+    <div class="dim small" style="margin-bottom:10px">The Developer will use your weakest spot, so this follows the lowest row below.${anyRD ? ' Assumes your R&amp;D works.' : ''}</div>
+    <div class="mono" style="margin-bottom:6px">By hiding technique</div>`;
+  C.tricks.forEach((t, i) => {
+    h += `<div class="trk ${v[i] === low && low < .65 ? 'weak' : ''}"><span class="trk-n"><span class="tnum">${i + 1}</span>${t.short}</span>${bar5(v[i], 1)}</div>`;
+  });
+  return h + coach(v.map(x => x * 100));
+}
+function coach(v) {
+  const on = id => levelOf(id, st.coins[id] || 0) > 0, map = C.catchmap[st.sc];
+  const tips = [];
+  C.tricks.map((t, i) => ({t, p: v[i]})).filter(x => x.p < 50).sort((a, b) => a.p - b.p).slice(0, 2).forEach(({t, p}) => {
+    const help = map[t.id].filter(id => !on(id) && checks().some(m => m.id === id)).map(id => M(id));
+    const special = {
+      split: on('snap') ? '' : 'Nobody can see a split run without <b>proof of training</b>. It needs longer-term R&amp;D, so it may not work.',
+      hidden: 'A hidden data centre has nothing on site to inspect. Only <b>insiders</b>' + (st.sc === 'int' ? ' and <b>spies</b>' : '') + ' can find it, and only if many people are involved.',
+      cloud: on('logs') ? '' : 'Rented cloud chips never touch your sites. Only <b>attested chip logs</b> can tie them back to the Developer.',
+    }[t.id];
+    tips.push(special || (help.length ? `<b>${t.short}</b>: ${BANDS[bandOf(p / 100)].toLowerCase()} to catch. ${help.map(m => `<b>${m.name.toLowerCase()}</b>`).join(' or ')} would help.` : `<b>${t.short}</b>: ${BANDS[bandOf(p / 100)].toLowerCase()} to catch, and none of your remaining checks can do better. More coins on what you have is the only option.`));
+  });
+  if (!tips.length) tips.push(v.some(p => p < 70) ? 'No big gaps left. Run the audit to see what the Developer tries.' : 'Every technique is well covered. Run the audit.');
+  return `<div class="coach"><div class="mono" style="color:var(--blu)">Adviser</div>${tips.map(x => `<div class="small" style="margin-top:6px">${x}</div>`).join('')}</div>`;
+}
+
+// Slot heading: the question it answers, and for slots with a today and a future check, how the two compare.
+function slotHead(slot) {
+  let h = `<div class="ghd" style="--layer:${LAYER_COLOUR[slot]}">${slot} <span class="ghd-q">${C.slotq[slot]}</span></div>`;
+  const cmp = (C.slotcmp[st.sc] || {})[slot];
+  if (cmp && cmp.rows.length) {
+    const cell = v => `${bar5(v[0], 1)} <span class="dim">→</span> ${bar5(v[2], 1)}`;
+    h += `<div class="slot-cmp"><div class="dim small">Today's check or the future one? Each on its own, if the Developer hid all 5 chips this way (step 1 → step 3):</div>
+      <table><tr><th></th>${cmp.checks.map(id => `<th>${M(id).name}<span class="dim"> · ${M(id).ready === 'today' ? 'today' : C.readiness[M(id).ready].label.toLowerCase()}</span></th>`).join('')}</tr>
+      ${cmp.rows.map(r => `<tr><td>${r.name}</td>${cmp.checks.map(id => `<td>${cell(r.vals[id])}</td>`).join('')}</tr>`).join('')}</table></div>`;
   }
   return h;
 }
 
+function track(m, c) {
+  const s = S(); let h = '', used = c;
+  const keysTxt = step => { const k = stepKeys(m, step); return k ? (s.keys !== null ? ` + ${k} permission key${k > 1 ? 's' : ''}, used automatically` : '') : (s.keys !== null ? ', no keys needed' : ''); };
+  if (m.dev) {
+    const f = Math.min(used, m.dev); used -= f;
+    const r = C.readiness[m.ready];
+    h += `<span class="dev-wrap"><span class="grp dev" tabindex="0" aria-label="R&amp;D: ${r.label}, succeeds ${r.succeeds}">${Array.from({length: m.dev}, (_, i) => `<span class="sock ${i < f ? 'f' : ''}"></span>`).join('')}<span class="n">R&amp;D</span><span class="tip"><b>Chance of success: ${r.succeeds} (${r.pct}%)</b><br>${r.label} methods fail ${r.fails}. You find out whether it worked when the audit runs, and the coins are spent either way.<span class="c">Cost: ${m.dev} coins</span></span></span><span class="dev-lab">${r.label} · fails ${r.fails.replace(' time', '').replace('in ', 'in ')}</span></span>`;
+  }
+  for (let step = 1; step <= 3; step++) {
+    const f = Math.max(0, Math.min(used, m.coins)); used -= f; const live = f === m.coins && c >= m.dev;
+    let extra = '';
+    if (false) {                                    // strength-by-size lines removed: only the audit reveals how well a setup does
+      const v = C.strips[st.sc][m.id][step];
+      extra = `<span class="c">At this step, against ${STRIP_LABEL[m.id]}: 1 chip, ${BANDS[bandOf(v[0])].toLowerCase()}; 3 chips, ${BANDS[bandOf(v[1])].toLowerCase()}; 5 chips, ${BANDS[bandOf(v[2])].toLowerCase()} to catch.</span>`;
+    }
+    h += `<span class="grp ${live ? 'live' : ''}" tabindex="0">${Array.from({length: m.coins}, (_, i) => `<span class="sock ${i < f ? 'f' : ''}"></span>`).join('')}${s.keys !== null ? Array.from({length: stepKeys(m, step)}, () => `<span class="sock k ${live ? 'f' : ''}"></span>`).join('') : ''}<span class="n">${step}</span><span class="tip"><b>Step ${step}: ${m.steps[step]}</b><br>${m.step_help[step]}${extra}<span class="c">Cost: ${m.coins} coin${m.coins > 1 ? 's' : ''}${keysTxt(step)}</span></span></span>`;
+  }
+  return h;
+}
+
+// The four steps of the game. On the briefing they are large cards; once you play,
+// the same cards line up as the step bar (a view transition morphs one into the other).
+function gameSteps(s) {
+  const I = {...C.scenarios.int, ...C.rules.int};
+  return [
+    {k: 'red', n: '01', t: 'Developer', c: 'p', d: `Hide 5 chips from the regulator. Pick a trick for each, then see whether today's checks catch you.`},
+    {k: 'res', also: ['blue'], n: '2a', t: 'Regulator – local', c: 'v', d: `Build your checks as a national regulator checking a company. A short pre-briefing first explains what you can spend.`},
+    {k: 'intro', also: ['iblue'], n: '2b', t: 'Regulator – international', c: 'i', d: `Do it again as ${I.verifier}, checking ${I.prover} under a treaty: fewer rights to inspect and a state that can tamper with its own chips, but spies on your side.`},
+    {k: 'debrief', n: '03', t: 'Debrief', c: '', d: 'Compare your local and international setups: which checks catch which tricks, where the gaps are, and why.'},
+  ];
+}
+// Each regulator part starts with its pre-briefing the first time, then goes straight to the checks.
+function goStep(k) { go(k === 'res' && st.seenRes ? 'blue' : k === 'intro' && st.seenIntro ? 'iblue' : k); }
+function goPart(sc) { goStep(sc === 'int' ? 'intro' : 'res'); }
+function stepCards(bar) {
+  return gameSteps(S()).map((x, i) => {
+    const on = st.stage === x.k || (x.also || []).includes(st.stage);
+    return `<button class="step pnl ${x.c} ${on ? 'on' : ''}" style="view-transition-name:step-${i + 1}" onclick="goStep('${x.k}')"${on ? ' aria-current="step"' : ''}>
+    <span class="n mono">${x.n}</span><span class="t">${x.t}</span>${bar ? '' : `<span class="d">${x.d}</span>`}</button>`;
+  }).join('');
+}
+
+
+// ---- What catches what: a map of tricks against checks, generated by the scoring model ----
+function catchMap(sc, n) {
+  const map = C.catchmap[sc], checks = C.checks.filter(m => sc === 'int' || m.id !== 'intel');
+  const head = checks.map(m => `<th title="${esc(m.name)}"><span class="cm-dot-key" style="background:${CC(m)}"></span>${m.short}</th>`).join('');
+  const rows = C.tricks.map(t => `<tr><td class="r"><i class="ti ${t.icon}" style="color:var(--amb)" aria-hidden="true"></i> ${t.name}</td>${checks.map(m => map[t.id].includes(m.id)
+    ? `<td><span class="catch" tabindex="0" style="--c:${CC(m)}" data-def="<b>${esc(m.name)} can catch ${esc(t.name.toLowerCase())}</b><br>${esc(C.catchhow[m.id])}." aria-label="${esc(m.name)} can catch ${esc(t.name)}"></span></td>`
+    : '<td><span class="nocatch" aria-label="cannot catch">·</span></td>').join('')}</tr>`).join('');
+  return `<div class="pnl catchmap"><div class="t-title">${n ? num(n) : ''}What catches what</div>
+    <div class="dim small" style="margin:4px 0 12px">Each trick can only be caught by some checks. A dot means the check can catch that trick once you switch it on. Hover over a dot to see how. Colours match the checks on the next screen.</div>
+    <div class="scroll"><table class="cm catch-t"><thead><tr><th class="r">Trick</th>${head}</tr></thead><tbody>${rows}</tbody>${sc === 'int' ? `<tfoot><tr><td class="r"><b style="font-weight:500">What it shows the other side</b></td>${checks.map(m => `<td class="rev ${/claim|Nothing/.test(m.reveals) ? 'lo' : /lot|identit/i.test(m.reveals) ? 'hi' : ''}">${m.reveals}</td>`).join('')}</tr></tfoot>` : ''}</table></div></div>`;
+}
+
+// ---- Key terms: dotted underline, definition on hover or focus ----
+const TERMS = [
+  [/\btraining runs?\b|\b(?:the|one|a) run\b/i, 'Training run', 'One job that trains an AI model from start to finish, on many chips at once for weeks or months. Here the developer\'s run used 10 chips, and the rule caps an unreported run at 5.'],
+  [/\bchip registry\b|\bregistry\b/i, 'Registry', 'The regulator\'s list of every registered data centre and every high-end AI chip, and where each chip sits, like vehicle registration. Inspectors can visit to check registered chips are where the registry says.'],
+  [/\bunregistered\b/i, 'Unregistered chips', 'Chips that are not on the registry, for example smuggled in. The regulator doesn\'t know they exist, so it can\'t ask where they are.'],
+  [/\battested (?:chip )?logs?\b|\battestation\b/i, 'Attested chip logs', 'A protected area inside the chip seals its own logs and can prove claims about the work, like total training compute, without revealing the model, its weights or its data. Change a log and the seal no longer matches.'],
+  [/\bfront compan(?:y|ies)\b/i, 'Front companies', 'Companies that look unrelated to the developer but rent compute on its behalf.'],
+  [/\binsider reporting\b|\binsiders?\b/i, 'Insider reporting', 'A whistleblower programme plus staff interviews. The more people in on a secret, the more likely one reports it or slips up.'],
+  [/\blogs?\b/i, 'Logs', 'Each chip\'s record of what it ran and when. The developer hands these over as evidence. Without attested logging, the developer can quietly edit them.'],
+  [/\bfingerprints?\b/i, 'Fingerprint', 'A short code calculated from a log\'s contents (a hash). Each log\'s fingerprint is linked to the one before, so a changed log shows, unless the cheater recalculates every fingerprint after it. A seal only the chip can make stops that.'],
+  [/\bunregistered (?:site|data centre|facility)\b|\bhidden (?:facility|data centre)\b|\bsecret site\b/i, 'Unregistered site', 'A data centre the regulator hasn\'t been told about. No inspections or meters reach it.'],
+  [/\bregistered site\b/i, 'Registered site', 'A data centre on the registry: the regulator knows it exists, so inspectors and power meters can reach it.'],
+  [/\bpower meter(?:s|ing)?\b/i, 'Power metering', 'Meters on a site\'s electricity supply. Training draws a lot of power, so extra chips running show up as extra load.'],
+  [/\bproof of training\b/i, 'Proof of training', 'Fingerprints of the model and data taken during training, so a verifier can replay pieces and trace "separate" runs back to one, without seeing the model itself.'],
+  [/\bpermission keys?\b/i, 'Permission keys', 'Between countries, inspections inside the other state are limited by treaty. Each key is one inspection right; coins can\'t buy more.'],
+];
+// The data centre zoom on the briefing: four stops across three levels, each introducing one term.
+const ZOOM_TEXT = [
+  ['1 · Facility', 'A data centre', 'Most of the site is <b>data halls</b>: buildings filled with <b>racks</b>, tall cabinets of computers lined up in rows. The rest is the power and cooling that keep them running.'],
+  ['2 · Racks', 'Inside a data hall', 'Each rack holds a stack of <b>servers</b>: the individual computers.'],
+  ['3 · Server', 'Inside one server', 'Two kinds of chip. <b>CPUs</b> (orange) run the server. <b>AI chips</b>, also called GPUs (blue), do the heavy computing: here, 10 of them. When this game says "chips", it means the AI chips.'],
+  ['4 · AI chip', 'What a chip is doing', 'Each AI chip works on a <b>run</b>: a job it computes. There are different kinds, but compute verification cares about <b>training runs</b>, the huge runs that create a new AI model. As it works, the chip keeps a <b>log</b>: its record of which run it worked on, and when.'],
+];
+// Developer zoom: one frame per hiding technique, numbered to match the cards below.
+const DEV_LEVEL = {split: 'AI chip (the run)', edit: 'AI chip (the log)', unreg: 'Server (the chips)', relocate: 'Facility', hidden: 'Facility', cloud: 'Facility'};
+const DEV_ZOOM_NOTE = {
+  split: 'Why split? The rule only requires reporting a run on more than 5 chips. Declaring one 10-chip run as two 5-chip runs keeps each under the limit.',
+  edit: 'Edit a chip\'s log so its training work reads as idle, and the run looks smaller than it is.',
+  unreg: 'The <b>registry</b> is the regulator\'s list of every AI chip and where it should be. A chip that was never registered is invisible to it.',
+  relocate: 'This is a <b>registered site</b>: the regulator knows it exists. Registered chips are quietly driven out to a secret site the regulator does not know about.',
+  hidden: 'A whole data centre the regulator does not know about, filled with chips that were never registered.',
+  cloud: 'Instead of using its own chips, the developer rents a cloud provider\'s chips through companies that look unrelated. Nothing changes at its own sites.',
+};
+let zoomStop = 0, zoomObj = null;
+// The (i) on a check card: a pop-up with that check's animation, without and with it.
+function checkInfo(id) {
+  closeInfo();
+  const items = checks(), n = items.findIndex(m => m.id === id), m = items[n];
+  const d = document.createElement('div'); d.className = 'info-ov'; d.id = 'info-ov';
+  d.innerHTML = `<div class="info-box" role="dialog" aria-label="${esc(m.name)}"><div class="info-hd"><div class="t-title">${esc(m.name)}</div><button class="dcz-b" onclick="closeInfo()" aria-label="Close">✕</button></div>
+    <div id="info-z"><canvas class="dcz"></canvas></div>
+    <div class="dcz-capbar" style="margin-top:10px"><div class="dim small">${esc(m.limits || '')}</div><div class="seg"><button id="info-b0">Without</button><button id="info-b1">With</button></div></div></div>`;
+  d.addEventListener('click', e => { if (e.target === d) closeInfo(); });
+  document.body.appendChild(d);
+  const z = window.mountDCZoom(document.getElementById('info-z'), {checks: true, phaseWords: ['WITHOUT', 'WITH'], start: Math.max(0, ['reg', 'pow', 'logs', 'snap', 'ins', 'intel'].indexOf(id)),
+    notes: {[id]: [m.name, m.one]},
+    onPhase: v => { $('info-b0').classList.toggle('on', !v); $('info-b1').classList.toggle('on', !!v); }, onStop: () => {}});
+  $('info-b0').onclick = () => z.setPhase(0); $('info-b1').onclick = () => z.setPhase(1);
+}
+function closeInfo() { const d = document.getElementById('info-ov'); if (d) d.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeInfo(); });
+
+function zoomBox(mode, items) {
+  const words = ['Without', 'With'];
+  return `<div id="dcz" data-mode="${mode}"><canvas class="dcz"></canvas>
+    <div class="dcz-tabs${mode === 'reg' ? ' chk' : ''}" id="dcz-tabs">${items.map((t, i) => `<button class="dcz-tab" onclick="zoomShow('${t.id}', true)"><span class="tnum${mode === 'reg' ? ' chk' : ''}">${i + 1}</span>${t.short}</button>`).join('')}</div>
+    <div class="dcz-cap"><div class="dcz-capbar"><div><div class="t-title" id="dcz-tt"></div><div class="mono dim" id="dcz-lv" style="margin-top:2px"></div></div>
+      <div class="seg${mode === 'reg' ? ' chk' : ''}" role="group" aria-label="${words.join(' or ')}"><button id="dcz-b0" onclick="zoomObj.setPhase(0)">${words[0]}</button><button id="dcz-b1" onclick="zoomObj.setPhase(1)">${words[1]}</button></div></div>
+      <details class="more"><summary>More detail</summary><div class="dim small" id="dcz-df"></div></details></div></div>`;
+}
+const REG_LEVEL = {reg: 'Facility and racks', pow: 'Facility', logs: 'AI chip (the log)', snap: 'AI chip (the run)', ins: 'Facility (the staff)', intel: 'Outside the facility'};
+function zoomShow(id, stay) { if (!zoomObj) return; zoomObj.show(id); if (!stay) document.getElementById('dcz').scrollIntoView({behavior: 'smooth', block: 'center'}); }
+function mountZoom() {
+  const box = document.getElementById('dcz');
+  if (!box || box.dataset.on || !window.mountDCZoom) return;
+  box.dataset.on = 1;
+  const dev = box.dataset.mode === 'dev', reg = box.dataset.mode === 'reg';
+  if (reg) {
+    const items = checks();
+    const z = zoomObj = window.mountDCZoom(box, {checks: true, phaseWords: ['WITHOUT', 'WITH'],
+      notes: Object.fromEntries(items.map((m, i) => [m.id, [`${i + 1} · ${m.name}`, m.one]])),
+      onPhase: v => { $('dcz-b0').classList.toggle('on', !v); $('dcz-b1').classList.toggle('on', !!v); },
+      onStop: n => { const m = items[n];
+        $('dcz-tt').innerHTML = `<span class="tnum chk">${n + 1}</span>${m.name}`; $('dcz-lv').textContent = `Layer: ${REG_LEVEL[m.id] || ''} · ${m.ready === 'today' ? 'usable today' : C.readiness[m.ready].label.toLowerCase() + ' R&D'}`;
+        $('dcz-df').innerHTML = `${m.limits || ''}`;
+        [...$('dcz-tabs').children].forEach((b, i) => b.classList.toggle('on', i === n)); }});
+    return;
+  }
+  const z = zoomObj = window.mountDCZoom(box, {hiding: dev, registry: dev, onPhase: v => { if ($('dcz-b0')) { $('dcz-b0').classList.toggle('on', !v); $('dcz-b1').classList.toggle('on', !!v); } }, notes: Object.fromEntries(C.tricks.map((t, i) => [t.id, [`${i + 1} · ${t.name}`, t.one]])), onStop: n => {
+    if (dev) {
+      const t = C.tricks[n];
+      $('dcz-tt').innerHTML = `<span class="tnum">${n + 1}</span>${t.name}`; $('dcz-lv').textContent = `Layer: ${DEV_LEVEL[t.id]}`; $('dcz-df').innerHTML = DEV_ZOOM_NOTE[t.id];
+      [...$('dcz-tabs').children].forEach((b, i) => b.classList.toggle('on', i === n));
+      return;
+    }
+    zoomStop = n; const t = ZOOM_TEXT[n];
+    $('dcz-tt').textContent = t[1]; $('dcz-df').innerHTML = t[2]; $('dcz-lv').textContent = `Layer ${t[0]}`;
+    [...$('dcz-dots').children].forEach((d, i) => d.classList.toggle('on', i === n));
+    $('dcz-bk').style.visibility = n ? 'visible' : 'hidden'; $('dcz-nx').style.visibility = n < 3 ? 'visible' : 'hidden';
+  }, start: dev ? 0 : zoomStop});
+  if (!dev) { $('dcz-nx').onclick = () => z.go(z.stop + 1); $('dcz-bk').onclick = () => z.go(z.stop - 1); }
+}
+
+function annotateTerms(root) {
+  root.querySelectorAll('.pnl, .bento > p, #w > p').forEach(card => {
+    const seen = new Set();
+    const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, {acceptNode: n =>
+      n.parentElement.closest('button, .tip, .term, .trk, svg, .t-title, .mono, th, .catch-t, script, [contenteditable="true"]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+    const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+      for (const [re, title, def] of TERMS) {
+        if (seen.has(title)) continue;
+        const m = node.nodeValue.match(re); if (!m) continue;
+        seen.add(title);
+        const before = node.nodeValue.slice(0, m.index), after = node.nodeValue.slice(m.index + m[0].length);
+        const span = document.createElement('span');
+        span.className = 'term'; span.tabIndex = 0; span.textContent = m[0];
+        span.dataset.def = `<b>${title}</b><br>${def}`;
+        const rest = document.createTextNode(after);
+        node.nodeValue = before; node.after(span, rest);
+        node = rest;  // keep looking in the rest of this text for other terms
+      }
+    });
+  });
+}
+// One floating box for every definition and every map dot.
+const termTip = document.createElement('div'); termTip.className = 'term-tip'; termTip.setAttribute('role', 'tooltip'); document.body.appendChild(termTip);
+function showTip(el) {
+  termTip.innerHTML = el.dataset.def; termTip.style.display = 'block';
+  const r = el.getBoundingClientRect(), w = Math.min(320, innerWidth - 16);
+  termTip.style.width = w + 'px';
+  termTip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  const h = termTip.offsetHeight;
+  termTip.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
+}
+['mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('[data-def]'); if (el) showTip(el); }));
+['mouseout', 'focusout'].forEach(ev => document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('[data-def]'); if (el) termTip.style.display = 'none'; }));
+addEventListener('scroll', () => { termTip.style.display = 'none'; }, {passive: true});
+
 function nav() {
-  const steps = [['brief', '01 Briefing', ''], ['red', '02 Prover', 'p'], ['res', '03 Resources', 'v'], ['blue', '04 Verifier', 'v'], ['debrief', '05 Debrief', '']];
-  $('w-nav').innerHTML = `<div class="stepper">${steps.map(([k, l, c], i) => `${i ? '<span class="ln"></span>' : ''}<button class="${c} ${st.stage === k ? 'on' : ''}" onclick="go('${k}')">${l}</button>`).join('')}</div>
-    <span class="seg">${['dom', 'int'].map(k => `<button class="${st.sc === k ? 'on' : ''}" onclick="setSc('${k}')">${C.scenarios[k].name}</button>`).join('')}</span>`;
+  document.documentElement.classList.toggle('playing', st.stage !== 'brief');
+  $('w-nav').innerHTML = st.stage === 'brief' ? ''
+    : `<div class="steps bar"><button class="back" onclick="go('brief')" aria-label="Back to the briefing">← Briefing</button>${stepCards(true)}</div>`;
 }
 
 function render() {
@@ -184,104 +437,168 @@ function render() {
   const s = S(); let h = '';
 
   if (st.stage === 'brief') {
-    h += `<div class="mono" style="margin-bottom:8px">Briefing · ${s.name}</div>
-      <div class="grid2" style="margin-bottom:8px">
-        <div class="pnl amb"><div style="display:flex;gap:10px;align-items:center"><div class="hex p">${st.sc === 'int' ? 'A' : 'Co'}</div><div><div class="mono" style="color:var(--amb)">The Prover</div><div>${s.prover_tag}</div></div></div>
-          <p class="small" style="margin:8px 0 0">Must prove it is following the rules, and has every reason to cheat if it thinks it can get away with it.</p></div>
-        <div class="pnl blu"><div style="display:flex;gap:10px;align-items:center"><div class="hex v">${st.sc === 'int' ? 'B' : 'Rg'}</div><div><div class="mono" style="color:var(--blu)">The Verifier</div><div>${s.verifier_tag}</div></div></div>
-          <p class="small" style="margin:8px 0 0">Checks the Prover's claims without simply taking its word for it.</p></div>
+    const I = window.ILL;
+    h += `<div class="sec-h"><span class="mono">Briefing</span></div>
+      <div class="bento">
+        <div class="pnl span6 dcz-wrap"><div class="t-title">Inside a data centre</div><div class="dim small" style="margin:2px 0 10px">Before the rules, the parts. Step through from the whole site down to the chips and what they're doing.</div>
+          <div id="dcz"><canvas class="dcz"></canvas>
+            <div class="dcz-bar"><button class="dcz-b" id="dcz-bk" aria-label="Back">← Back</button><div class="dcz-dots" id="dcz-dots"><span></span><span></span><span></span><span></span></div><button class="dcz-b" id="dcz-nx">Next →</button><span class="mono dim" id="dcz-lv"></span></div>
+            <div class="dcz-cap"><div class="t-title" id="dcz-tt"></div><div class="dim small" id="dcz-df"></div></div></div>
+</div>
+        <div class="pnl span2">${I.training()}<div class="t-title">AI is trained on chips</div><div class="dim small">A training run, the job that builds a frontier AI model, uses huge numbers of specialised chips for months. In this game, each chip stands for thousands of real ones.</div></div>
+        <div class="pnl span2">${I.rule()}<div class="t-title">The rule</div><div class="dim small">${s.rule}</div></div>
+        <div class="pnl span2">${I.layers()}<div class="t-title">Verification</div><div class="dim small">Nobody can simply look inside a data centre and count. Verification means checks that let ${s.verifier} test the claim without trusting ${s.prover}. Checks look at where the chips are, how much power the site draws, the chips' logs, how the training run was done, and what staff say. Some can be used today; others still need R&amp;D.</div></div>`;
+    h += `</div>
+      <div class="sec-h big"><h2>How the game works</h2></div>
+      <div class="bento">
+        <div class="pnl amb span3">${I.prover()}<div class="t-title">${s.prover_tag}${st.sc === 'int' ? ' <span class="dim">· the Developer</span>' : ''}</div>
+          <p class="small dim grow" style="margin:6px 0 0">Must prove it is following the rules, and has every reason to cheat if it thinks it can get away with it.</p></div>
+        <div class="pnl blu span3">${I.verifier()}<div class="t-title">${s.verifier_tag}${st.sc === 'int' ? ' <span class="dim">· the Regulator</span>' : ''}</div>
+          <p class="small dim grow" style="margin:6px 0 0">Checks the Developer's claims without simply taking its word for it.</p></div>
+        <p class="dim small span6" style="margin:0">Researchers working on AI verification call these two sides the Prover and the Verifier.</p>
       </div>
-      <p class="dim small" style="margin:0 0 10px">Prover and Verifier are the terms researchers working on AI verification use. You will play both sides.</p>
-      <div class="pnl"><div style="font-weight:500">AI is trained on chips</div><div class="dim small">Training a frontier AI model takes huge numbers of specialised chips running for months. In this game, each chip stands for thousands of real ones.</div></div>
-      <div class="pnl"><div style="font-weight:500">The rule</div><div class="dim small">${s.rule}</div></div>
-      <div class="pnl"><div style="font-weight:500">Verification</div><div class="dim small">Nobody can simply look inside a data centre and count. Verification means checks that let the Verifier test the claim without trusting the Prover. Checks come in groups: <span style="color:var(--l-on)">on-chip</span> (built into the chips), <span style="color:var(--l-off)">off-chip</span> (devices around the chips), <span style="color:var(--l-per)">personnel</span> (the people involved), plus the chip registry${s.spies ? ' and <span style="color:var(--l-int)">intelligence</span>' : ''}.</div></div>`;
-    if (st.sc === 'int') h += `<div class="pnl" style="border-color:rgba(165,148,255,.45)"><div style="font-weight:500">Why international is harder</div><div class="dim small">A regulator can legally walk into a company's data centre. State B can't walk into State A's: its inspectors can only do what the treaty allows, like the 18 on-site inspections a year the US and Russia allowed each other under the New START nuclear treaty. State A can also tamper with its own chips and keep its staff quiet.</div></div>`;
-    h += `<div class="pnl"><div style="font-weight:500">How this works</div><div class="dim small">${s.Prover} trained a model on 10 chips. The rule allows 5. First you play the Prover and hide the other 5. Then you play the Verifier and spend a limited budget on checks, while the Prover adapts to whatever you build.</div></div>
-      <button class="go amb" onclick="go('red')" style="margin-top:6px">Start as the Prover</button>`;
+      <div class="sec-h big"><h2>What you will play</h2></div>
+      <p class="dim" style="margin:0 0 10px">${s.Prover} trained a model on 10 chips. The rule allows 5. You play both sides. As the regulator you play twice: locally, then internationally. You can jump to any step at any time.</p>
+      <div class="steps">${stepCards(false)}</div>
+      <button class="go amb play" onclick="go('red')">Play</button>`;
   }
 
   if (st.stage === 'red') {
     const base = C.baseline[st.sc];
-    h += avatars('p') + mission('#f2a93b', [
+    h += avatars('p') + mission('var(--amb)', [
         'Drag your 5 extra chips onto tricks, or tap a trick to add a chip. Tap a placed chip to take it back.',
-        'Read the boxes on each trick. <span style="color:var(--grn)">Green</span> says why it is hard to catch. <span style="color:var(--red)">Red</span> says what could catch it, and why putting more chips there is riskier.',
+        'Each technique says what you do and why it is hard to catch. If doing one too much makes it easier to catch, a <span style="color:var(--red)">red warning</span> says why.',
         `Press <b style="font-weight:500">Face the inspection</b>. Today ${s.verifier} only has: ${Object.keys(base).map(id => M(id).name.toLowerCase()).join(', ')}.`],
       'get through today\'s checks without being caught.', 'Hide 5 chips, then face the inspection.');
-    h += `<div class="pnl sticky"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="mono" style="color:var(--amb)">Chips to hide ${C.hidden_chips - placed()} / 5</span><div class="bin" style="margin:0;flex:1;min-width:200px" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'tray')">${Array.from({length: C.hidden_chips - placed()}, () => chipI('tray')).join('') || '<span class="dim small" style="padding:6px">All placed.</span>'}</div></div></div>
-      <div class="grid2">${C.tricks.map(t => `<div class="pnl" style="margin:0;cursor:pointer" onclick="addChip('${t.id}')"><div style="font-weight:500"><i class="ti ${t.icon}" style="color:var(--amb)" aria-hidden="true"></i> ${t.name}</div><div class="dim small">${t.one}</div>
-        <div class="bin" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'${t.id}')">${Array.from({length: st.lay[t.id] || 0}, () => chipI(t.id)).join('') || '<span class="dim small" style="padding:6px">Drop chips here</span>'}</div>
-        <div class="gr g"><b>Why it is hard to catch</b>${t.green}</div><div class="gr r"><b>What could catch it</b>${t.red}</div></div>`).join('')}</div>`
+    const left = C.hidden_chips - placed();
+    h += `<div class="pnl dcz-wrap"><div class="t-title">Where you could hide</div><div class="dim small" style="margin:2px 0 10px">Six ways to hide compute, one at a time. Pick a number, then switch between <b style="font-weight:500">Without</b> and <b style="font-weight:500">With</b> the technique to see what the developer changes.</div>
+        ${zoomBox('dev', C.tricks)}</div>`;
+    h += `<div class="bgrid"><aside class="side"><div class="pnl tray side-tray"><div class="tray-row"><div><div class="mono" style="color:var(--amb)">Your chips to hide · ${left} of 5 left</div>
+        <div class="small dim">${left ? 'Drag each chip onto a technique on the right, or press + on it.' : 'All 5 placed. Drag a chip back here, or press − on a trick, to change your plan.'}</div></div>
+        <div class="bin tray-bin" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'tray')">${Array.from({length: left}, () => chipI('tray')).join('') || '<span class="dim small" style="padding:6px">All placed</span>'}</div></div></div></aside><div class="bmain">
+      <div class="tlist">${C.tricks.map(t => { const n = st.lay[t.id] || 0; return `<div class="pnl trick" style="margin:0">
+        <div class="trick-hd"><div><div class="c-title"><span class="tnum">${C.tricks.indexOf(t) + 1}</span>${t.name}</div><button class="showme" onclick="zoomShow('${t.id}')">Show me ↑</button><details class="more"><summary>Explanation</summary><div class="dim small">${t.one}</div></details></div>
+          <div class="pm"><button onclick="remChip('${t.id}')" ${n ? '' : 'disabled'} aria-label="Take a chip off ${t.name}">−</button><span class="pm-n">${n}</span><button onclick="addChip('${t.id}')" ${left ? '' : 'disabled'} aria-label="Put a chip on ${t.name}">+</button></div></div>
+        <div class="bin drop ${n ? 'has' : ''}" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'${t.id}')">${Array.from({length: n}, () => chipI(t.id)).join('')}${left ? `<span class="slot" onclick="addChip('${t.id}')" title="Add a chip">+</span>${n ? '' : '<span class="hint">Drag a chip here</span>'}` : ''}</div>
+        ${C.riskfrom.dom[t.id] && n >= C.riskfrom.dom[t.id] ? `<div class="gr r crowd" role="status"><b>Riskier the more you do this</b>${C.risk[t.id]}</div>` : ''}</div>`; }).join('')}</div>`
       + err() + `<button class="go amb" onclick="runRed()" style="margin-top:12px">${st.busy ? `Running ${C.runs} simulated audits…` : `Face the inspection (${placed()}/5 placed)`}</button>`;
+    if (!st.red && !st.busy) h += `<div class="empty">${window.ILL.emptyInspection()}<div class="t-title">No inspection yet</div><div class="small">Place all 5 chips, then face the inspection to see whether today's checks catch you.</div></div>`;
     if (st.red) {
       h += `<div class="pnl amb" style="margin-top:12px"><div class="mono" style="color:var(--amb)">Inspection result</div>${outcome(st.red)}<div style="margin-top:10px">${proverExplanation(st.red)}</div><div class="small" style="margin-top:10px">${inspectLink(st.red.layout)}</div></div>
         <button class="go" onclick="go('res')">Now switch sides</button>`;
     }
+    h += `</div></div>`;   // end .bmain / .bgrid
   }
 
   if (st.stage === 'res') {
-    const ex = M('taps');
-    h += avatars('v') + mission('#4aa8ff', ['Read how your resources work.', 'Then build your checks on the next screen.'], 'understand what you can spend before you spend it.', 'Read, then build your checks.');
-    h += `<div class="pnl"><div style="font-weight:500">Coins: you have ${s.coins}</div><div class="dim small">Coins are your budget: money for equipment, staff and development. Spend them by pressing + on a check, or dragging a coin onto it.</div><div style="margin-top:6px">${Array.from({length: s.coins}, () => '<span class="coin"></span>').join('')}</div></div>
-      <div class="pnl"><div style="font-weight:500">Steps: more coins, stronger checks</div><div class="dim small">Each check has 3 steps. A step switches on, and turns green, once all its coins are in. Hover over or tap any step to see exactly what it does and costs. Example: network taps with 6 coins in, so the technology is developed and steps 1 and 2 are on.</div><div>${track(ex, 6)}</div></div>
-      <div class="pnl"><div style="font-weight:500">Checks that are not built yet</div><div class="dim small">Some checks rely on technology that doesn't exist yet. You first pay development coins (the dashed slots), then pay for steps. <span class="rd r-near" style="margin:0"><i></i>Near-term</span> development fails 1 time in 6. <span class="rd r-rd" style="margin:0"><i></i>Needs R&amp;D</span> development fails 1 time in 3. You find out when the audit runs, and the coins are spent either way. Readiness follows Ansari (2026) and Baker et al. (2025).</div></div>`;
-    if (s.keys !== null) h += `<div class="pnl" style="border-color:rgba(165,148,255,.45)"><div style="font-weight:500">Permission keys: ${s.keys}, used automatically</div><div class="dim small">You don't place keys. They stand for what the treaty lets your inspectors do inside ${s.prover}'s facilities. When a step of an inside check switches on, its keys (the violet slots) are used up automatically. Coins can't buy more. Checks that run from ${s.verifier}, like spies and the tip line, need none, but spy findings can't be shown without exposing sources, so they count as suspicion, not proof.</div><div style="margin-top:6px">${Array.from({length: s.keys}, () => '<span class="key"></span>').join('')}</div></div>`;
-    h += `<div class="pnl"><div style="font-weight:500">How you score</div><div class="dim small">The Prover sees your setup, tries all ${C.layouts} ways of hiding its 5 chips, and picks the one you're least likely to catch. Your score is the chance you catch that plan.</div></div>
+    const ex = M('logs');
+    st.seenRes = true;
+    h += `<div class="sec-h"><span class="mono" style="color:var(--blu)">Local · pre-briefing</span></div>` + avatars('v');
+    h += brief('var(--blu)', 'Your mission · at home', 'Stop the Developer slipping past the rule.',
+      `A developer in your country is training an AI model on 10 chips. The rule caps an unreported run at 5, so it will try to hide the other 5. This is your jurisdiction: you can walk into any data centre, read any log and question any employee. No other government has to agree, and nothing has to stay secret from you. Your only job is to <b>catch the evasion.</b>`,
+      ['<b>Your budget.</b> How coins buy checks, step by step.', '<b>R&amp;D risk.</b> Why some checks may not work when you need them.'],
+      `the Developer sees your setup, tries all ${C.layouts} ways of hiding its 5 chips and picks the one you're least likely to catch. Your score is the chance you catch it anyway.`);
+    h += `<div class="pnl"><div class="t-title">${num(1)}Your budget: ${s.coins} coins</div><div class="dim small" style="margin-top:4px">Coins are money for equipment, staff and development. Spend them by pressing + on a check, or dragging a coin onto it.</div><div style="margin-top:6px">${Array.from({length: s.coins}, () => '<span class="coin"></span>').join('')}</div>
+        <div class="dim small" style="margin-top:12px">Each check has 3 steps. A step switches on, and turns green, once all its coins are in. Hover over or tap any step to see exactly what it does and costs. Example: attested chip logs with 7 coins in, so the technology is developed and steps 1 and 2 are on.</div><div>${track(ex, 7)}</div></div>
+      <div class="pnl"><div class="t-title">${num(2)}R&amp;D risk: some methods need more development</div><div class="dim small" style="margin-top:4px">Some verification methods have not been fully developed and require more R&amp;D before they can be deployed effectively. However, investment in these methods may not always be successful.</div><div class="rd-odds">${[['near', 6], ['rd', 3]].map(([k, n]) => { const ok = Math.round(100 * (n - 1) / n); return `<div class="rd-row"><div style="font-weight:500">${C.readiness[k].label}</div>
+          <div><div class="rd-bar"><div class="ok" style="width:${ok}%">Works ${ok}%</div><div class="x">Fails ${100 - ok}%</div></div></div></div>`; }).join('')}
+          <div class="rd-row"><div></div><div class="rd-scale"><span>0%</span><span>50%</span><span>100%</span></div></div>
+          <div class="dim small">Development succeeds or fails once, when the audit runs. The coins are spent either way.</div></div></div>
       <button class="go" onclick="go('blue')" style="margin-top:6px">Build my checks</button>`;
   }
 
-  if (st.stage === 'blue') {
+  if (st.stage === 'intro') {
+    st.seenIntro = true;
+    h += `<div class="sec-h"><span class="mono" style="color:var(--vio)">International · pre-briefing</span></div>` + avatars('v');
+    h += brief('var(--vio)', 'Your mission · between countries', 'Verify a rival without asking it to give away its secrets.',
+      `${s.rule} You play ${s.verifier}. Catching the evasion is still the job, but now you only get in if ${s.prover} agrees, and it will only agree to checks that don't expose its model weights, training data or chip designs. So the question changes: not just "can we catch it?" but "can we catch it in a way both sides will sign up to?" You also get a new check of your own: <b>national intelligence</b>.`,
+      ['<b>Access is limited by the treaty.</b> You can only do what the other state agrees to.', '<b>Additional difficulties of international verification.</b> Why a state is harder to check than a company.'],
+      `${s.prover} sees your setup, tries all ${C.layouts} ways of hiding its 5 chips and picks the one you're least likely to catch.`, window.ILL.treaty());
+    h += `<div class="pnl"><div class="t-title">${num(1)}Access is limited by the treaty</div>
+        <div class="dim small" style="margin-top:4px">At home, a regulator can walk into any data centre. Between countries, ${s.verifier} can only do what the treaty allows inside ${s.prover}'s territory. The game shows that limit as <b>${s.keys} permission keys</b>. Every step that sends inspectors or equipment in uses some of them, and coins can't buy more.</div>
+        <div style="margin-top:8px">${Array.from({length: s.keys}, () => '<span class="key"></span>').join('')}</div>
+        <div class="dim small" style="margin-top:8px">The more a check reveals about ${s.prover}'s models, data or chips, the more keys it costs. Inspections and staff interviews cost the most. Attested chip logs and proof of training only prove a claim, so they cost less, which is a big part of why research into them matters. National intelligence needs no permission at all, but its findings count as suspicion, not proof.</div></div>
+      <div class="pnl"><div class="t-title">${num(2)}Additional difficulties of international verification</div>
+        <div class="dim small" style="margin-top:4px">When the developer is a government, it controls the hardware, the infrastructure and its own people. That gives it ways to get around checks that a company does not have.</div>
+        <table class="cm rev-t diff-t" style="margin-top:8px"><tr><th></th><th class="mono">At home</th><th class="mono" style="color:var(--vio)">Between countries</th></tr>
+          <tr><td class="r"><b style="font-weight:500">Tampering</b></td><td>A company can't break a chip's security or fake a power meter.</td><td>A state controls its own chips and grid. Some forged seals and meter readings get through.</td></tr>
+          <tr><td class="r"><b style="font-weight:500">Keeping quiet</b></td><td>Staff can report safely, and interviews catch slips.</td><td>Reporting on your own government is far riskier, so staff rarely talk.</td></tr>
+          <tr><td class="r"><b style="font-weight:500">The registry</b></td><td>Filled from chip sellers' sales records.</td><td>The state keeps its own list. You cross-check it against chipmakers' shipment records.</td></tr></table></div>
+      <div class="pnl"><div style="font-weight:500">Same budget</div><div class="dim small">You still have ${s.coins} coins, and methods that need R&amp;D still fail 1 time in 6 (nearer-term) or 1 time in 3 (longer-term).</div></div>
+      <button class="go" style="margin-top:6px;border-color:var(--vio);color:var(--vio)" onclick="go('iblue')">Build ${s.verifier}'s checks</button>`;
+  }
+
+  if (st.stage === 'blue' || st.stage === 'iblue') {
+    h += (st.stage === 'iblue'
+      ? `<div class="sec-h"><span class="mono" style="color:var(--vio)">International · build ${s.verifier}'s checks</span><button class="back" onclick="go('intro')">Review the pre-briefing</button></div>`
+      : `<div class="sec-h"><span class="mono" style="color:var(--blu)">Local · build your checks</span><button class="back" onclick="go('res')">Review the pre-briefing</button></div>`);
     const left = s.coins - spent(), ku = keysUsed(st.coins);
-    h += avatars('v') + mission('#4aa8ff', [
+    h += avatars('v') + mission('var(--blu)', [
         `Spend your <b style="font-weight:500">${s.coins} coins</b> on checks. Press + or drag a coin onto a check.`,
         'Each check has 3 steps. A step switches on once it is fully paid. <b style="font-weight:500">Hover over a step</b> to see what it does.',
         `Press <b style="font-weight:500">Run the audit</b>. ${s.Prover} sees your setup, tries every way of hiding its 5 chips, and picks the one you're least likely to catch.`],
       `raise the chance that ${s.prover} gets caught. Move coins around and try again as often as you like.`, 'Spend coins on checks, then run the audit.');
-    h += `<div class="pnl sticky" style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
+    h += `<div class="pnl dcz-wrap"><div class="t-title">Where each check looks</div><div class="dim small" style="margin:2px 0 10px">The same data centre, one check at a time. Pick a number, then switch between <b style="font-weight:500">Without</b> and <b style="font-weight:500">With</b> to see what the check catches.</div>${zoomBox('reg', checks())}</div>`;
+    h += `<div class="bgrid"><aside class="side"><div class="pnl">
       <div><div class="mono">Coins ${left} of ${s.coins} left</div><div>${Array.from({length: s.coins}, (_, i) => i < left ? `<span class="coin" draggable="true" ondragstart="dStart(event,'coin','wallet')" title="Drag onto a check"></span>` : '<span class="coin used"></span>').join('')}</div></div>
       ${s.keys !== null ? `<div style="flex:1;min-width:220px"><div class="mono">Permission keys ${s.keys - ku} of ${s.keys} left</div><div>${Array.from({length: s.keys}, (_, i) => `<span class="key ${i < ku ? 'used' : ''}"></span>`).join('')}</div><div class="dim" style="font-size:11.5px;margin-top:3px">You don't place keys. They are used up automatically when a step inside ${s.prover} switches on.</div></div>` : ''}
-    </div>` + err();
+    <div class="side-trk dim small">How well your setup does is only revealed when you run the audit. Think about which hiding techniques each check can see, then test it.</div></div></aside><div class="bmain">` + err();
     let layer = '';
     checks().forEach(m => {
-      if (m.layer !== layer) { layer = m.layer; h += `<div class="ghd" style="color:${LAYER_COLOUR[layer]}">${layer}</div>`; }
       const c = st.coins[m.id] || 0, L = levelOf(m.id, c);
-      h += `<div class="pnl ${L ? 'live' : ''}" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropCoin(event,'${m.id}')">
-        <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div><i class="ti ${m.icon} dim" aria-hidden="true"></i> ${m.name}${readiness(m)}</div><div class="dim small">${m.one}</div></div>
-        <button onclick="remCoin('${m.id}')" aria-label="Take a coin back from ${m.name}">−</button><button onclick="addCoin('${m.id}')" style="border-color:var(--blu);color:var(--blu)" aria-label="Add a coin to ${m.name}">+</button></div>
+      h += `<div class="pnl chk ${L ? 'live' : ''}" style="--cc:${CC(m)}" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropCoin(event,'${m.id}')">
+        <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div class="c-title"><span class="tnum chk">${checks().findIndex(x => x.id === m.id) + 1}</span>${m.name}${readiness(m)}</div><button class="showme" onclick="zoomShow('${m.id}')">Show me ↑</button><details class="more"><summary>Explanation</summary><div class="dim small">${m.one}</div></details></div>
+        <button onclick="remCoin('${m.id}')" aria-label="Take a coin back from ${m.name}">−</button><button onclick="addCoin('${m.id}')" style="color:var(--blu)" aria-label="Add a coin to ${m.name}">+</button></div>
         <div>${track(m, c)}</div></div>`;
     });
     h += `<button class="go" onclick="runBlue()" style="margin-top:8px">${st.busy ? `Trying all ${C.layouts} hiding plans…` : 'Run the audit'}</button>`;
+    if (!st.last && !st.busy) h += `<div class="empty">${window.ILL.emptyAudit()}<div class="t-title">No audit yet</div><div class="small">Spend your coins, then run the audit. ${s.Prover} will pick the plan you are least likely to catch.</div></div>`;
     if (st.last) {
       const X = st.last;
       h += `<div class="pnl amb" style="margin-top:12px">
         ${X.development.length ? `<div class="small" style="margin-bottom:8px">Development results: ${X.development.map(x => `${x.name} ${x.ok ? '<span style="color:var(--grn)">worked</span>' : '<span style="color:var(--red)">failed, so it was not deployed</span>'}`).join(' · ')}</div>` : ''}
-        <div class="mono" style="color:var(--amb)">Prover's move</div>
+        <div class="mono" style="color:var(--amb)">Developer's move</div>
         <div style="margin:2px 0 10px">${s.Prover} tried all ${C.layouts} hiding plans and chose <span style="color:var(--amb)">${layTxt(X.layout)}</span>.</div>
         ${outcome(X)}
         <div class="small" style="margin-top:10px"><b style="font-weight:500">Why this plan:</b> <span class="dim">${esc(X.why)}</span></div>
         <div class="small" style="margin-top:8px">${inspectLink(X.layout, X.coins, X.works)}</div></div>
-        <div class="mono" style="margin:14px 0 6px">If all 5 chips went into one trick</div>`;
-      X.singles.forEach(r => h += `<div class="hbar"><span style="width:200px" class="dim">${r.name}</span><div class="t"><div style="width:${Math.round(r.p * 100)}%;background:${r.p < .3 ? 'var(--red)' : 'var(--blu)'}"></div></div><span class="mono" style="width:40px;text-align:right">${pc(r.p)}</span></div>`);
-      if (st.hist.length > 1) h += `<div class="mono" style="margin:14px 0 4px">Rounds</div>` + st.hist.map((x, i) => `<div class="dim small">Round ${i + 1}: caught ${pc(x.est.any)}${st.sc === 'int' ? ` (proven ${pc(x.est.proven)})` : ''} · ${s.prover} used ${layTxt(x.layout)}</div>`).join('');
-      h += `<div style="margin-top:12px"><button onclick="go('debrief')">Open the debrief</button></div>`;
+`;
+      
+      if (st.hist.length > 1) h += `<div class="mono" style="margin:14px 0 4px">Rounds</div>` + st.hist.map((x, i) => `<div class="dim small round">Round ${i + 1}: ${bar5(x.est.any, 1)} ${bandWord(x.est.any)} · ${s.prover} used ${layTxt(x.layout)}</div>`).join('');
     }
+    h += `</div></div>`;   // end .bmain / .bgrid
+    // Footer: the next step in the flow, always shown (at home -> between countries -> debrief).
+    h += st.stage === 'blue'
+      ? `<div class="next"><div><div class="mono">Next</div><div class="small dim">Do it again as ${C.scenarios.int.verifier}, checking ${C.scenarios.int.prover} under a treaty.</div></div><button class="go" style="border-color:var(--vio);color:var(--vio)" onclick="goPart('int')">2b Regulator – international →</button></div>`
+      : `<div class="next"><div><div class="mono">Next</div><div class="small dim">Compare your two setups and see which checks catch which tricks.</div></div><button class="go" style="border-color:var(--grn);color:var(--grn)" onclick="go('debrief')">Debrief →</button></div>`;
   }
 
   if (st.stage === 'debrief') {
-    h += mission('#38d996', ['Read the table: each row is a trick, each column a check working on its own.', 'Then look at the plans the Prover actually used against you.'], 'see where the gaps are, and why layering checks matters.', 'Which check catches which trick.');
-    h += `<div style="font-size:17px;margin:4px 0 10px">If the Prover hides all 5 chips with this trick, will this check catch it?</div>`;
+    const best = sc => { const p = sc === st.sc ? st : (st.per[sc] || {}); const hs = p.hist || []; return hs.length ? Math.max(...hs.map(x => x.est.any)) : null; };  // best round: highest chance of catching
+    const bd = best('dom'), bi = best('int');
+    const cell = (v, label) => `<div class="pnl" style="margin:0"><div class="mono">${label}</div>${v === null ? '<div class="t-title">–</div><div class="dim small">Not played yet</div>' : `<div class="score">${gauge(v, 130)}<div><div class="score-w" style="color:${BAND_COL[bandOf(v)]}">${bandWord(v)}</div><div class="dim small">with your best setup</div></div></div>`}</div>`;
+    h += `<div class="sec-h"><span class="mono" style="color:var(--grn)">Debrief</span></div>
+      <div class="grid2" style="margin-bottom:var(--t-gap)">${cell(bd, 'Local · regulator vs company')}${cell(bi, 'International · State B vs State A')}</div>
+      ${bd !== null && bi !== null ? `<p class="small dim" style="margin:0 0 var(--t-gap)">${bandOf(bi) < bandOf(bd) ? `The same budget catches less internationally (${BANDS[bandOf(bd)].toLowerCase()} at home, ${BANDS[bandOf(bi)].toLowerCase()} between countries). Treaty limits, tampering and quieter staff all cost you, and spies only partly make up for it.` : (bi < bd ? 'Your international setup caught a little less, but stayed in the same band.' : 'Your international setup did as well or better: spies made up for the treaty limits.')}</p>` : ''}
+      <div class="seg" style="margin-bottom:12px">${['dom', 'int'].map(k => `<button class="${st.sc === k ? 'on' : ''}" onclick="setSc('${k}')">${k === 'dom' ? 'Local' : 'International'}</button>`).join('')}</div>`;
+    h += mission('var(--grn)', ['Read the table: each row is a trick, each column a check working on its own.', 'Then look at the plans the Developer actually used against you.'], 'see where the gaps are, and why layering checks matters.', 'Which check catches which trick.');
+    h += `<div style="font-size:17px;margin:4px 0 10px">If the Developer hides all 5 chips with this trick, will this check catch it?</div>`;
     if (!st.cov) h += '<p class="dim">Loading…</p>';
     else {
       const cv = st.cov, word = p => p >= .7 ? ['y', 'Usually'] : p >= .2 ? ['s', 'Sometimes'] : ['n', 'No'];
       h += `<div class="pnl"><div class="mono" style="margin-bottom:4px">What this shows</div>${cv.takeaways.map(x => `<div class="small">· ${esc(x)}</div>`).join('')}</div>
         <table class="cm"><colgroup><col style="width:20%">${cv.checks.map(() => '<col>').join('')}<col style="width:10%"></colgroup>
-        <tr><th style="text-align:left;padding-left:4px">If ${s.prover} hides all 5 chips by…</th>${cv.checks.map(id => `<th title="${M(id).name}" style="color:${LAYER_COLOUR[M(id).layer]}">${M(id).short}</th>`).join('')}<th style="color:var(--blu)">Your setup</th></tr>
-        ${cv.rows.map(r => `<tr><td class="r">${r.name}</td>${cv.checks.map(id => { const [w, l] = word(r.cells[id]); return `<td class="${w}" title="${pc(r.cells[id])}">${l}</td>`; }).join('')}${r.yours !== undefined ? (() => { const [w] = word(r.yours); return `<td class="${w}" title="${pc(r.yours)}" style="border-left:1px solid var(--blu)">${pc(r.yours)}</td>`; })() : '<td class="n" style="border-left:1px solid var(--blu)">–</td>'}</tr>`).join('')}</table>
-        <div class="dim small" style="margin-top:8px">Column colours show the layer: <span style="color:var(--l-base)">baseline</span>, <span style="color:var(--l-on)">on-chip</span>, <span style="color:var(--l-off)">off-chip</span>, <span style="color:var(--l-per)">personnel</span>${s.spies ? ', <span style="color:var(--l-int)">intelligence</span>' : ''}. Usually = caught 70% of the time or more, Sometimes = 20 to 69%, No = under 20%. Each check works alone at step 2. Hover a cell for the exact figure.</div>`;
-      if (st.hist.length) h += `<div class="mono" style="margin:18px 0 6px">Plans the Prover used against you</div>` + st.hist.map((x, i) => `<div class="pnl"><div>Round ${i + 1}: <span style="color:var(--amb)">${layTxt(x.layout)}</span></div><div class="dim small">Caught ${pc(x.est.any)}${st.sc === 'int' ? `, proven ${pc(x.est.proven)}` : ''}. ${esc(x.why)}</div></div>`).join('');
-      h += `<p class="small" style="margin-top:14px">More: <a href="/methods">Checks explained</a> · <a href="/limits">Limits and assumptions</a></p>`;
+        <tr><th style="text-align:left;padding-left:4px">If ${s.prover} hides all 5 chips by…</th>${cv.checks.map(id => `<th title="${M(id).name}" style="color:${CC(M(id))}">${M(id).short}</th>`).join('')}<th style="color:var(--blu)">Your setup</th></tr>
+        ${cv.rows.map(r => `<tr><td class="r">${r.name}</td>${cv.checks.map(id => { const [w, l] = word(r.cells[id]); return `<td class="${w}">${l}</td>`; }).join('')}${r.yours !== undefined ? (() => { const [w] = word(r.yours); return `<td class="${w}" style="border-left:1px solid var(--blu)">${bar5(r.yours, 1)}</td>`; })() : '<td class="n" style="border-left:1px solid var(--blu)">–</td>'}</tr>`).join('')}</table>
+        <div class="dim small" style="margin-top:8px">Column colours match the checks. Each check works alone at step 2. The last column is your whole setup.</div>`;
+      if (st.hist.length) h += `<div class="mono" style="margin:18px 0 6px">Plans the Developer used against you</div>` + st.hist.map((x, i) => `<div class="pnl"><div>Round ${i + 1}: <span style="color:var(--amb)">${layTxt(x.layout)}</span></div><div class="dim small">${bandWord(x.est.any)}. ${esc(x.why)}</div></div>`).join('');
+      h += `<p class="small" style="margin-top:14px">More: <a href="/about">About the game, its sources and assumptions</a></p>`;
     }
   }
-  const w = $('w'); w.innerHTML = h; w.classList.toggle('busy', st.busy);
+  const w = $('w'); w.innerHTML = h; w.classList.toggle('busy', st.busy); w.classList.toggle('sc-int', st.stage === 'intro' || st.stage === 'iblue');
+  if (window.ILL && window.ILL.fit) window.ILL.fit(w);  // crop each drawing to its content
+  annotateTerms(w);  // dotted terms with definitions
+  mountZoom();
 }
 
 fetch('/api/content').then(r => r.json()).then(data => { C = data; render(); })

@@ -1,0 +1,48 @@
+/* Design panel. Fixed styles on purpose: the panel must stay readable whatever the tokens say. */
+.tn, .tn-fab, .tn-flash { font: 12.5px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #e8e8ea; letter-spacing: 0; text-transform: none; }
+.tn *, .tn-fab * { box-sizing: border-box; font-family: inherit; letter-spacing: 0; text-transform: none; }
+.tn-fab { position: fixed; right: 18px; bottom: 18px; z-index: 1000; display: flex; gap: 6px; align-items: center; padding: 9px 14px; border-radius: 999px;
+  background: #1c1c1f; border: 1px solid #3a3a40; color: #e8e8ea; cursor: pointer; box-shadow: 0 8px 24px rgb(0 0 0 / .4); font-size: 12.5px; }
+.tn-fab:hover { border-color: #7a7a85; }
+.tn-fab.hide { display: none; }
+.tn { position: fixed; top: 12px; right: 12px; bottom: 12px; width: 340px; z-index: 1001; display: none; flex-direction: column;
+  background: rgb(22 22 25 / .97); backdrop-filter: blur(14px); border: 1px solid #34343a; border-radius: 14px; box-shadow: 0 20px 60px rgb(0 0 0 / .5); }
+.tn.show { display: flex; }
+.tn button { font-size: 12px; padding: 5px 9px; border: 1px solid #3a3a40; border-radius: 7px; background: #26262b; color: #e8e8ea; cursor: pointer; transform: none; }
+.tn button:hover { border-color: #8a8a95; background: #2e2e34; }
+.tn-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #2c2c31; }
+.tn-head b { font-weight: 600; font-size: 13px; }
+.tn-status { font-size: 11px; color: #8d8d96; margin-left: auto; }
+.tn-status.dirty { color: #f0b45a; }
+.tn .tn-close { border: 0; background: none; font-size: 18px; padding: 0 4px; color: #8d8d96; }
+.tn-body { overflow-y: auto; flex: 1; padding: 4px 0; }
+.tn-sec { border-bottom: 1px solid #2a2a2f; }
+.tn .tn-h { width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 10px 14px; font-weight: 600; font-size: 12px; color: #cfcfd4; }
+.tn .tn-h:hover { background: #222226; }
+.tn .tn-h::before { content: '▸'; display: inline-block; width: 14px; color: #77777f; }
+.tn-sec.open > .tn-h::before { content: '▾'; }
+.tn-c { display: none; padding: 2px 14px 12px; }
+.tn-sec.open > .tn-c { display: block; }
+.tn-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+.tn-l { flex: 0 0 118px; color: #b7b7bf; font-size: 11.5px; line-height: 1.25; }
+.tn-l i { font-style: normal; color: #6f6f78; font-size: 10px; }
+.tn input[type=range] { flex: 1; min-width: 0; accent-color: #9ab8ff; height: 16px; margin: 0; }
+.tn input[type=number] { width: 54px; padding: 3px 4px; background: #121214; border: 1px solid #34343a; border-radius: 5px; color: #e8e8ea; font-size: 11px; font-variant-numeric: tabular-nums; }
+.tn select, .tn input[type=text], .tn textarea { flex: 1; min-width: 0; background: #121214; border: 1px solid #34343a; border-radius: 6px; color: #e8e8ea; padding: 5px 6px; font-size: 12px; }
+.tn textarea { width: 100%; resize: vertical; }
+.tn .tn-x { padding: 1px 6px; font-size: 11px; color: #5f5f68; background: none; border-color: transparent; }
+.tn .tn-x.on { color: #f0b45a; }
+.tn-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tn-hint { color: #85858e; font-size: 11px; margin: 6px 0 2px; }
+.tn-snaps { display: flex; flex-wrap: wrap; gap: 6px; }
+.tn-snap { display: inline-flex; align-items: center; }
+.tn-foot { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid #2c2c31; flex-wrap: wrap; }
+.tn .tn-primary { background: #e8e8ea; color: #111; border-color: #e8e8ea; font-weight: 600; }
+.tn .tn-primary:hover { background: #fff; }
+.tn .tn-compare.on { border-color: #f0b45a; color: #f0b45a; }
+.tn-flash { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px); opacity: 0; z-index: 1002; pointer-events: none;
+  background: #e8e8ea; color: #111; padding: 8px 14px; border-radius: 999px; font-weight: 500; transition: opacity .2s, transform .2s; }
+.tn-flash.show { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 700px) { .tn { left: 8px; right: 8px; width: auto; top: auto; height: 70vh; } }
+/* Keep the page visible beside the open panel */
+@media (min-width: 900px) { html.tn-open body { margin-right: 360px; } }
