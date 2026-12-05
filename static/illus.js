@@ -1,96 +1,156 @@
-// Line illustrations for the briefing cards and empty states.
+// Isometric line illustrations for the briefing cards and empty states, in the
+// same style as the title's wave: thin wire-frames standing on a fading floor grid.
 // Drawn with currentColor and CSS classes, so they follow the design tokens
-// (line weight, height, colours, animation speed). Classes: a = Prover colour,
-// b = Verifier colour, fa = faint, flow/pulse/blink/scan/float = animation.
+// (line weight, height, colours, animation speed). Classes: a = Developer colour,
+// b = Regulator colour, fa = faint, flow/pulse/blink/float/isoscan = animation.
 
 (() => {
-  const chip = (x, y, s = 18, cls = '', extra = '') => {
-    const p = s * 0.22, l = s * 0.18;
-    let pins = '';
-    [0.33, 0.67].forEach(f => {
-      pins += `M${x + s * f} ${y - l}V${y}M${x + s * f} ${y + s}V${y + s + l}M${x - l} ${y + s * f}H${x}M${x + s}  ${y + s * f}H${x + s + l}`;
-    });
-    return `<g class="${cls}" ${extra}><rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s * 0.18}"/><rect x="${x + p * 1.6}" y="${y + p * 1.6}" width="${s - p * 3.2}" height="${s - p * 3.2}" rx="1.5"/><path d="${pins}"/></g>`;
-  };
-  const svg = (w, h, body, label) => `<div class="illus" aria-hidden="true"><svg viewBox="0 0 ${w} ${h}" role="img"${label ? ` aria-label="${label}"` : ''}>${body}</svg></div>`;
+  const r = n => Math.round(n * 10) / 10;
+  // Isometric projection centred on (cx, cy): x runs down-right, y runs up-right, z is height.
+  const iso = (cx, cy, s = 1) => (x, y, z = 0) => [r(cx + (x - y) * 0.866 * s), r(cy + (x + y) * 0.5 * s - z * s)];
+  const pts = a => a.map(p => p.join(',')).join(' ');
+  const poly = (P, a, cls = '', extra = '') => `<polygon class="${cls}" points="${pts(a.map(q => P(...q)))}" ${extra}/>`;
+  const line = (P, a, b, cls = '', extra = '') => { const p = P(...a), q = P(...b); return `<line class="${cls}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" ${extra}/>`; };
+
+  // Floor grid that fades out from the centre.
+  function floor(P, R = 60, step = 10) {
+    let g = '';
+    for (let k = -R; k <= R; k += step) {
+      for (let j = -R; j < R; j += step) {
+        for (const dir of [0, 1]) {
+          const [a, b] = dir ? [[k, j], [k, j + step]] : [[j, k], [j + step, k]];
+          const d = Math.hypot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) / R;
+          const o = Math.max(0, 1 - d) ** 1.6 * 0.35;
+          if (o > 0.02) g += line(P, [...a, 0], [...b, 0], '', `stroke-opacity="${o.toFixed(2)}" stroke-width="0.6"`);
+        }
+      }
+    }
+    return `<g class="floor">${g}</g>`;
+  }
+  // Wire-frame box: visible top face and the two front faces.
+  function box(P, x, y, z, w, d, h, cls = '', fill = '', extra = '') {
+    let g = poly(P, [[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]], fill, extra);
+    g += poly(P, [[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]], fill, extra);
+    g += poly(P, [[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]], fill, extra);
+    return `<g class="${cls}">${g}</g>`;
+  }
+  // A chip: a thin slab with a die on top.
+  const chip = (P, x, y, cls = '', s = 9) => `<g class="${cls}">${box(P, x, y, 0, s, s, 1.6)}${poly(P, [[x + s * .28, y + s * .28, 1.6], [x + s * .72, y + s * .28, 1.6], [x + s * .72, y + s * .72, 1.6], [x + s * .28, y + s * .72, 1.6]])}</g>`;
+  const svg = (w, h, body) => `<div class="illus" aria-hidden="true"><svg viewBox="0 0 ${w} ${h}">${body}</svg></div>`;
+  const text = (p, t, cls = '', anchor = 'start', style = '') => `<text class="${cls}" x="${p[0]}" y="${p[1]}" text-anchor="${anchor}"${style ? ` style="${style}"` : ''}>${t}</text>`;
 
   // Ten chips feeding one model: "AI is trained on chips".
   function training() {
-    let b = '';
-    for (let i = 0; i < 10; i++) {
-      const x = 8 + (i % 5) * 30, y = i < 5 ? 14 : 58;
-      b += chip(x, y, 16, i < 5 ? '' : 'fa');
-      b += `<path class="flow ${i < 5 ? '' : 'fa'}" d="M${x + 8} ${y + (i < 5 ? 22 : -6)} C ${x + 8} 48, 170 48, 186 48"/>`;
+    const P = iso(110, 52, 1);
+    let b = floor(P, 70);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) {
+      const x = -50 + i * 13, y = -8 + j * 13;
+      b += chip(P, x, y, j ? 'fa' : '');
+      b += line(P, [x + 4.5, y + 4.5, 1.6], [28, 4, 0], 'flow b', 'stroke-opacity="0.45"');
     }
-    b += `<circle cx="206" cy="48" r="20" class="b fill-b pulse"/><circle cx="206" cy="48" r="9" class="b"/><path class="b" d="M198 48h16M206 40v16" />`;
-    return svg(240, 96, b);
+    b += box(P, 22, -2, 0, 12, 12, 26, 'b', 'fill-b');
+    b += `<g class="b pulse">${poly(P, [[22, -2, 26], [34, -2, 26], [34, 10, 26], [22, 10, 26]], 'fill-b')}</g>`;
+    b += text(P(36, -14, 30), 'model', 'b-t');
+    return svg(240, 104, b);
   }
 
-  // Ten chips, a limit line after five: "The rule".
+  // Ten chips in a row, a limit plane after five: "The rule".
   function rule() {
-    let b = '';
-    for (let i = 0; i < 10; i++) b += chip(8 + i * 22, 38, 14, i < 5 ? '' : 'a float d' + (i % 4));
-    b += `<path class="b" d="M117 18v64" stroke-dasharray="2 4"/><text x="121" y="24" class="b">limit</text>`;
-    b += `<text x="8" y="80">allowed</text><text x="126" y="80" class="a" style="fill:var(--amb)">over the limit</text>`;
-    return svg(240, 96, b);
+    const P = iso(118, 44, 1);
+    let b = floor(P, 74);
+    for (let i = 0; i < 10; i++) b += chip(P, -64 + i * 12.5, -4, i < 5 ? '' : 'a float d' + (i % 4));
+    b += `<g class="b">${poly(P, [[-1.5, -20, 0], [-1.5, 14, 0], [-1.5, 14, 26], [-1.5, -20, 26]], 'fill-b', 'stroke-dasharray="3 3" fill-opacity="0.35"')}</g>`;
+    b += text(P(-1.5, -20, 30), 'limit', 'b-t', 'middle');
+    b += text(P(-44, -26, 0), 'allowed', 'fa-t', 'middle') + text(P(46, -30, 0), 'over the limit', 'a-t', 'middle');
+    return svg(240, 104, b);
   }
 
-  // Nested layers of checks around a chip.
+  // Nested layers of checks around a chip, stacked like terraces.
   function layers() {
-    const ring = (r, col, d) => `<circle cx="120" cy="48" r="${r}" style="stroke:${col}" class="pulse ${d}"/>`;
-    let b = ring(44, 'var(--l-int)', 'd3') + ring(34, 'var(--l-per)', 'd2') + ring(24, 'var(--l-off)', 'd1') + chip(110, 38, 20, '', 'style="stroke:var(--l-on)"');
-    const lab = (y, x0, col, t) => `<path d="M${x0} ${y}H172" style="stroke:${col};opacity:.6"/><text x="176" y="${y + 3}" style="fill:${col}">${t}</text>`;
-    b += lab(18, 152, 'var(--l-int)', 'intelligence') + lab(36, 152, 'var(--l-per)', 'personnel') + lab(54, 143, 'var(--l-off)', 'off-chip') + lab(72, 128, 'var(--l-on)', 'on-chip');
-    return svg(240, 96, b);
+    const P = iso(90, 56, 1);
+    let b = floor(P, 62);
+    const ring = (k, z, col, d) => `<g style="stroke:${col}" class="pulse ${d}">${poly(P, [[-k, -k, z], [k, -k, z], [k, k, z], [-k, k, z]])}</g>`;
+    b += ring(38, 0, 'var(--l-int)', 'd3') + ring(28, 5, 'var(--l-per)', 'd2') + ring(18, 10, 'var(--l-off)', 'd1');
+    b += `<g style="stroke:var(--l-on)">${box(P, -6, -6, 12, 12, 12, 3)}</g>`;
+    // Leader lines from each layer's right-hand corner to a label column.
+    const lab = (pt, col, t, y) => `<path d="M${pt[0]} ${pt[1]}L${pt[0] + 10} ${y}H182" style="stroke:${col};opacity:.55" stroke-width="0.6" fill="none"/>` + text([186, y + 3], t, '', 'start', `fill:${col}`);
+    b += lab(P(38, -38, 0), 'var(--l-int)', 'intelligence', 30);
+    b += lab(P(28, -28, 5), 'var(--l-per)', 'personnel', 46);
+    b += lab(P(18, -18, 10), 'var(--l-off)', 'off-chip', 62);
+    b += lab(P(6, -6, 15), 'var(--l-on)', 'on-chip', 78);
+    return svg(240, 104, b);
   }
 
-  // A data centre with a hidden wing: the Prover.
+  // A declared data centre with an undeclared annex: the Developer.
   function prover() {
-    let b = `<path d="M10 82h120M18 82V34l30-14 30 14v48"/><path d="M30 44h36M30 54h36M30 64h36M30 74h36" class="fa"/>`;
-    b += `<path class="a" d="M86 82V40h40v42" stroke-dasharray="3 4"/>`;
-    b += chip(96, 50, 16, 'a float') + `<path class="a flow" d="M72 58 C 80 58, 84 58, 92 58"/>`;
-    b += `<text x="88" y="34" class="a" style="fill:var(--amb)">undeclared</text>`;
-    return svg(150, 96, b);
+    const P = iso(70, 60, 1);
+    let b = floor(P, 58);
+    b += box(P, -32, -14, 0, 26, 24, 22);
+    for (let z = 6; z <= 18; z += 6) b += line(P, [-6, -10, z], [-6, 6, z], 'fa');
+    b += box(P, 2, -14, 0, 20, 20, 16, 'a', '', 'stroke-dasharray="3 3"');
+    b += chip(P, 7, -9, 'a float');
+    b += line(P, [-6, -4, 4], [6, -4, 1.6], 'flow a');
+    b += text(P(26, -22, 20), 'undeclared', 'a-t');
+    return svg(160, 104, b);
   }
 
-  // A magnifier scanning a row of chips: the Verifier.
+  // A scanning plane sweeping along a row of chips: the Regulator.
   function verifier() {
-    let b = '';
-    for (let i = 0; i < 5; i++) b += chip(14 + i * 26, 50, 16, 'fa');
-    b += `<g class="scan b" style="--scan:100px"><circle cx="26" cy="40" r="15"/><path d="M37 51l10 10"/><path d="M18 40h16" class="blink"/></g>`;
-    return svg(150, 96, b);
+    const P = iso(66, 48, 1);
+    let b = floor(P, 58);
+    for (let i = 0; i < 5; i++) b += chip(P, -32 + i * 13, -4, 'fa');
+    b += `<g class="b isoscan" style="--sx:${r(56 * 0.866)}px;--sy:${r(56 * 0.5)}px">${poly(P, [[-36, -14, 0], [-36, 12, 0], [-36, 12, 18], [-36, -14, 18]], 'fill-b', 'fill-opacity="0.4"')}${line(P, [-36, -14, 18], [-36, 12, 18], 'blink')}</g>`;
+    return svg(160, 104, b);
   }
 
-  // Two states with a treaty line between them: international.
+  // Two states with a treaty between them: international.
   function treaty() {
-    const bldg = (x, cls, t) => `<g class="${cls}"><path d="M${x} 80V36l22-12 22 12v44"/><path d="M${x + 10} 46h24M${x + 10} 56h24M${x + 10} 66h24"/><text x="${x + 18}" y="92" style="fill:currentColor">${t}</text></g>`;
-    let b = bldg(14, 'a', 'A') + bldg(182, 'b', 'B');
-    b += `<path class="flow fa" d="M66 52 H 176"/><rect x="104" y="40" width="34" height="24" rx="4" class="fa"/><path d="M110 48h22M110 55h16" class="fa"/>`;
-    b += `<g class="b" transform="translate(150 22)"><circle cx="4" cy="4" r="4"/><path d="M8 4h10M14 4v4M17 4v3"/></g>`;
-    return svg(240, 96, b);
+    const P = iso(118, 58, 1);
+    let b = floor(P, 74);
+    b += box(P, -58, -10, 0, 20, 20, 20, 'a') + box(P, 38, -10, 0, 20, 20, 20, 'b');
+    b += line(P, [-38, 0, 6], [38, 0, 6], 'flow fa');
+    b += box(P, -7, -6, 0, 14, 12, 2, 'fa') + line(P, [-4, -3, 2], [4, -3, 2], 'fa') + line(P, [-4, 0, 2], [2, 0, 2], 'fa');
+    b += text(P(-48, -12, 28), 'State A', 'a-t', 'middle') + text(P(48, -12, 28), 'State B', 'b-t', 'middle');
+    return svg(240, 104, b);
   }
 
-  // The loop: hide, check, adapt.
-  function loop() {
-    let b = `<g class="a"><circle cx="40" cy="48" r="22" class="fill-a"/><text x="27" y="52" style="fill:var(--amb)">hide</text></g>`;
-    b += `<g class="b"><circle cx="200" cy="48" r="22" class="fill-b"/><text x="186" y="52" style="fill:var(--blu)">check</text></g>`;
-    b += `<path class="flow" d="M66 40 C 100 14, 140 14, 174 40"/><path d="M168 34l6 6-8 2"/>`;
-    b += `<path class="flow a" d="M174 58 C 140 84, 100 84, 66 58"/><path class="a" d="M72 64l-6-6 8-2"/>`;
-    b += `<text x="104" y="22">you build</text><text x="100" y="90" style="fill:var(--amb)">it adapts</text>`;
-    return svg(240, 96, b);
-  }
-
-  // Empty states.
+  // Empty state: a chip waiting under an inspection frame.
   function emptyInspection() {
-    let b = chip(40, 30, 26, 'fa') + `<rect x="34" y="24" width="38" height="38" rx="8" stroke-dasharray="3 4" class="a pulse"/>`;
-    b += `<g class="b float"><circle cx="86" cy="36" r="11"/><path d="M94 44l8 8"/></g>`;
-    return svg(130, 80, b);
+    const P = iso(66, 50, 1.2);
+    let b = floor(P, 40, 8) + chip(P, -5, -5, 'fa', 10);
+    b += `<g class="a pulse">${poly(P, [[-12, -12, 0], [12, -12, 0], [12, 12, 0], [-12, 12, 0]], '', 'stroke-dasharray="3 3"')}</g>`;
+    b += `<g class="b float">${poly(P, [[-12, -12, 16], [12, -12, 16], [12, 12, 16], [-12, 12, 16]], 'fill-b', 'fill-opacity="0.3"')}</g>`;
+    return svg(130, 84, b);
   }
+  // Empty state: a checklist slab with ticks appearing.
   function emptyAudit() {
-    let b = `<rect x="38" y="14" width="44" height="56" rx="6"/><rect x="50" y="9" width="20" height="9" rx="3"/>`;
-    b += `<path class="fa" d="M48 32h24M48 44h24M48 56h16"/><path class="b blink" d="M48 32l3 3 6-6" transform="translate(-10 0)"/><path class="b blink d1" d="M48 44l3 3 6-6" transform="translate(-10 0)"/><path class="b blink d2" d="M48 56l3 3 6-6" transform="translate(-10 0)"/>`;
-    return svg(120, 80, b);
+    const P = iso(62, 46, 1.2);
+    let b = floor(P, 40, 8) + box(P, -14, -18, 0, 28, 36, 2);
+    for (let i = 0; i < 3; i++) {
+      const y = -12 + i * 11;
+      b += line(P, [-2, y, 2], [10, y, 2], 'fa') + `<g class="b blink d${i + 1}">${line(P, [-10, y - 2, 2], [-7, y + 1, 2])}${line(P, [-7, y + 1, 2], [-4, y - 4, 2])}</g>`;
+    }
+    return svg(124, 84, b);
+  }
+  // Kept so older calls still work: the loop drawing is no longer on the briefing.
+  const loop = () => '';
+
+  // Crop each drawing to its content (plus a margin of floor grid), so it fills its space.
+  function fit(root = document) {
+    root.querySelectorAll('.illus svg:not([data-fit])').forEach(sv => {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      [...sv.children].forEach(el => {
+        if (el.classList.contains('floor')) return;
+        let b; try { b = el.getBBox(); } catch (e) { return; }
+        if (!b.width && !b.height) return;
+        x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height);
+      });
+      if (!Number.isFinite(x0)) return;
+      const pad = Math.max(x1 - x0, y1 - y0) * 0.14;
+      sv.setAttribute('viewBox', [x0 - pad, y0 - pad * .8, x1 - x0 + pad * 2, y1 - y0 + pad * 1.6].map(n => n.toFixed(1)).join(' '));
+      sv.dataset.fit = '1';
+    });
   }
 
-  window.ILL = {training, rule, layers, prover, verifier, treaty, loop, emptyInspection, emptyAudit};
+  window.ILL = {training, rule, layers, prover, verifier, treaty, loop, emptyInspection, emptyAudit, fit};
 })();

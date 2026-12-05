@@ -16,31 +16,36 @@ from flask import Blueprint, abort, jsonify, request
 ROOT = Path(__file__).parent
 THEME_FILE = ROOT / "static" / "theme.json"
 
-CDN = "https://cdn.jsdelivr.net/npm/"
-# Font name -> CSS font stack, and the stylesheet that loads it (None = already on the computer).
+GF = "https://fonts.googleapis.com/css2?display=swap&family="
+# Font name -> CSS font stack, and its Google Fonts family (None = already on the computer).
 FONTS = {
-    "Inter": ('"Inter Variable", "Inter", system-ui, sans-serif', "@fontsource-variable/inter@5/index.css"),
-    "Geist": ('"Geist Variable", system-ui, sans-serif', "@fontsource-variable/geist@5/index.css"),
-    "DM Sans": ('"DM Sans Variable", system-ui, sans-serif', "@fontsource-variable/dm-sans@5/index.css"),
-    "Manrope": ('"Manrope Variable", system-ui, sans-serif', "@fontsource-variable/manrope@5/index.css"),
-    "Space Grotesk": ('"Space Grotesk Variable", system-ui, sans-serif', "@fontsource-variable/space-grotesk@5/index.css"),
-    "IBM Plex Sans": ('"IBM Plex Sans Variable", system-ui, sans-serif', "@fontsource-variable/ibm-plex-sans@5/index.css"),
-    "Fraunces (serif)": ('"Fraunces Variable", Georgia, serif', "@fontsource-variable/fraunces@5/index.css"),
-    "Instrument Serif": ('"Instrument Serif", Georgia, serif', "@fontsource/instrument-serif@5/index.css"),
-    "Geist Mono": ('"Geist Mono Variable", ui-monospace, Menlo, monospace', "@fontsource-variable/geist-mono@5/index.css"),
-    "JetBrains Mono": ('"JetBrains Mono Variable", ui-monospace, Menlo, monospace', "@fontsource-variable/jetbrains-mono@5/index.css"),
-    "IBM Plex Mono": ('"IBM Plex Mono", ui-monospace, Menlo, monospace', "@fontsource/ibm-plex-mono@5/index.css"),
+    "Inter": ('"Inter", system-ui, sans-serif', "Inter:wght@300..800"),
+    "Geist": ('"Geist", system-ui, sans-serif', "Geist:wght@300..800"),
+    "DM Sans": ('"DM Sans", system-ui, sans-serif', "DM+Sans:opsz,wght@9..40,300..800"),
+    "Manrope": ('"Manrope", system-ui, sans-serif', "Manrope:wght@300..800"),
+    "Space Grotesk": ('"Space Grotesk", system-ui, sans-serif', "Space+Grotesk:wght@300..700"),
+    "IBM Plex Sans": ('"IBM Plex Sans", system-ui, sans-serif', "IBM+Plex+Sans:wght@300;400;500;600;700"),
+    "Fraunces (serif)": ('"Fraunces", Georgia, serif', "Fraunces:opsz,wght@9..144,300..800"),
+    "Instrument Serif": ('"Instrument Serif", Georgia, serif', "Instrument+Serif"),
+    "Geist Mono": ('"Geist Mono", ui-monospace, Menlo, monospace', "Geist+Mono:wght@300..700"),
+    "JetBrains Mono": ('"JetBrains Mono", ui-monospace, Menlo, monospace', "JetBrains+Mono:wght@300..700"),
+    "IBM Plex Mono": ('"IBM Plex Mono", ui-monospace, Menlo, monospace', "IBM+Plex+Mono:wght@400;500"),
     "System sans": ('system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', None),
     "System mono": ("ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", None),
 }
 FONT_SLOTS = {"body": "--t-font-body", "head": "--t-font-head", "label": "--t-font-label"}
 OPTIONS = {  # option name -> allowed values (first is the default)
-    "texture": ["none", "grid", "dots", "glow"],
+    "texture": ["none", "iso", "grid", "dots", "glow"],
     "avatar": ["circle", "hex", "square"],
     "labelcase": ["none", "upper"],
     "btn": ["ghost", "solid", "pill"],
     "illus": ["on", "off"],
     "motion": ["on", "off"],
+    "cursor": ["off", "cards", "page", "both"],
+    "hero": ["rise", "scan", "type", "none"],
+    "herocolour": ["plain", "gradient", "split"],
+    "heroshine": ["off", "on"],
+    "herovis": ["wave", "off"],
 }
 DEFAULT = {"vars": {}, "fonts": {"body": "Inter", "head": "Inter", "label": "Geist Mono"},
            "options": {k: v[0] for k, v in OPTIONS.items()}, "snapshots": {}, "note": ""}
@@ -77,7 +82,7 @@ def css_for(theme):
 
 def font_links(theme):
     names = {theme["fonts"].get(s) for s in FONT_SLOTS}
-    return [CDN + FONTS[n][1] for n in names if n in FONTS and FONTS[n][1]]
+    return [GF + FONTS[n][1] for n in names if n in FONTS and FONTS[n][1]]
 
 
 def _safe(value):
@@ -88,7 +93,7 @@ def context():
     theme = load()
     return {"theme": theme, "theme_css": css_for(theme), "theme_fonts": font_links(theme),
             "tuner": tuner_enabled(),
-            "tuner_config": {"fonts": {k: [v[0], CDN + v[1] if v[1] else None] for k, v in FONTS.items()},
+            "tuner_config": {"fonts": {k: [v[0], GF + v[1] if v[1] else None] for k, v in FONTS.items()},
                              "options": OPTIONS, "default": DEFAULT}}
 
 

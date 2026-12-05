@@ -1,10 +1,10 @@
 {% extends "layout.html" %}
 {% block title %}Checks explained · Compute Verification Simulator{% endblock %}
-{% set LAYERC = {'Baseline': 'var(--l-base)', 'On-chip': 'var(--l-on)', 'Off-chip': 'var(--l-off)', 'Personnel': 'var(--l-per)', 'Intelligence': 'var(--l-int)'} %}
+{% set LAYERC = {'Chips': 'var(--l-on)', 'Activity': 'var(--l-off)', 'Training': 'var(--l-int)', 'Cloud': 'var(--l-base)', 'People': 'var(--l-per)'} %}
 {% block main %}
-<h1>The Verifier's checks, explained</h1>
-<p class="dim">Checks are grouped into the layers used by Baker et al. (2025): <span style="color:var(--l-on)">on-chip</span>, <span style="color:var(--l-off)">off-chip</span>, <span style="color:var(--l-per)">personnel</span> and <span style="color:var(--l-int)">intelligence</span>. The chip registry is the baseline the others rely on. Readiness follows Ansari (2026)'s feasibility scale where the paper rates a comparable mechanism, and Baker et al. otherwise.</p>
-<div class="pnl small"><span class="rd r-today" style="margin:0"><i></i>Today</span> currently deployable &nbsp; <span class="rd r-near"><i></i>Near-term</span> needs development; in the game it fails 1 time in 6 &nbsp; <span class="rd r-rd"><i></i>Needs R&amp;D</span> requires research; in the game it fails 1 time in 3</div>
+<h1>The Regulator's checks, explained</h1>
+<p class="dim">Checks are grouped by the question they answer: where the chips are, what they are doing, how the model was trained, who is renting compute, and who knows. Where a question has two checks, the first works today and the second needs R&amp;D. (Baker et al., 2025, group the same mechanisms into on-chip, off-chip, personnel and intelligence layers.) Readiness follows Ansari (2026)'s feasibility scale where the paper rates a comparable mechanism, and Baker et al. otherwise.</p>
+<div class="pnl small"><span class="rd r-today" style="margin:0"><i></i>Today</span> currently deployable &nbsp;·&nbsp; <b>Nearer-term</b>: needs more development; in the game it fails 1 time in 6 &nbsp;·&nbsp; <b>Longer-term</b>: needs more research and development; in the game it fails 1 time in 3</div>
 {% for layer, checks in layers if checks %}
 <div class="ghd" style="color:{{ LAYERC[layer] }}">{{ layer }}</div>
 {% for c in checks %}

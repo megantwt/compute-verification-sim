@@ -3,10 +3,26 @@
 // "Save to project" writes static/theme.json, which is what ships.
 (() => {
   const T = window.TUNER, SAVED = window.THEME, root = document.documentElement;
-  const DRAFT_KEY = 'cvs-tuner-draft', OPEN_KEY = 'cvs-tuner-open';
+  const DRAFT_KEY = 'cvs-tuner-draft-v2', OPEN_KEY = 'cvs-tuner-open';
 
   // [token, label, min, max, step, unit, hint]
   const GROUPS = [
+    ['Title', [
+      ['opt:hero', 'Title animation'],
+      ['opt:herocolour', 'Title colour'],
+      ['opt:heroshine', 'Light sweep'],
+      ['--t-hero-size', 'Title size', 40, 200, 2, 'px'],
+      ['--t-hero-w', 'Title weight', 200, 900, 10, ''],
+      ['--t-hero-track', 'Title letter-spacing', -0.1, 0.15, 0.005, 'em'],
+      ['--t-hero-speed', 'Title animation speed', 0.3, 3, 0.1, '', '1 = normal.'],
+      ['opt:herovis', 'Isometric wave'],
+      ['--t-wave-h', 'Wave height', 0, 120, 0.5, ''],
+      ['--t-wave-speed', 'Wave speed', 0, 3, 0.05, '', '0 = still until you hover it.'],
+      ['--t-wave-len', 'Waves along the sheet', 0.3, 3, 0.05, ''],
+      ['--t-wave-grid', 'Grid density', 6, 30, 1, ''],
+      ['--t-wave-a', 'Line brightness', 0.1, 1, 0.01, ''],
+      ['--t-vis-w', 'Wave panel width', 0.4, 1.6, 0.05, '', 'Relative to the title.'],
+    ]],
     ['Colour', [
       ['--t-bg-l', 'Background lightness', 0.08, 0.99, 0.005, '', 'Low = dark mode, high = light mode. Flip the text lightness too.'],
       ['--t-bg-h', 'Background hue', 0, 360, 1, '', 'Only shows if the tint is above zero.'],
@@ -16,8 +32,8 @@
       ['--t-line-a', 'Border strength', 0, 30, 0.5, ''],
       ['--t-txt-l', 'Text lightness', 0.1, 1, 0.01, ''],
       ['--t-dim-l', 'Secondary text', 0.2, 0.9, 0.01, ''],
-      ['--t-p-h', 'Prover hue', 0, 360, 1, '', 'Default is amber.'],
-      ['--t-v-h', 'Verifier hue', 0, 360, 1, '', 'Default is blue.'],
+      ['--t-p-h', 'Developer hue', 0, 360, 1, '', 'Default is amber.'],
+      ['--t-v-h', 'Regulator hue', 0, 360, 1, '', 'Default is blue.'],
       ['--t-acc-c', 'Accent saturation', 0, 0.3, 0.005, ''],
       ['--t-acc-l', 'Accent lightness', 0.35, 0.95, 0.01, ''],
       ['--t-layer-c', 'Check-layer colour saturation', 0, 0.25, 0.005, '', 'On-chip, off-chip, personnel, intelligence labels.'],
@@ -38,6 +54,9 @@
       ['--t-scale', 'Heading scale', 1, 1.6, 0.01, '', 'Ratio between text sizes.'],
       ['--t-hw', 'Heading weight', 300, 800, 10, ''],
       ['--t-lh', 'Line height', 1.2, 2, 0.05, ''],
+      ['--t-card-size', 'Card title size', 0.9, 2, 0.05, '', 'Titles inside cards, like "The rule".'],
+      ['--t-sec-size', 'Section heading size', 1, 3, 0.05, '', '"How the game works" and "What you will play".'],
+      ['--t-sec-w', 'Section heading weight', 300, 900, 10, ''],
       ['--t-label-size', 'Label size', 0.6, 1.1, 0.01, '', 'Small labels like "Briefing" and the stepper.'],
       ['--t-label-track', 'Label letter-spacing', -0.02, 0.2, 0.005, 'em'],
       ['opt:labelcase', 'Label case'],
@@ -51,6 +70,11 @@
       ['--t-illus-w', 'Illustration line weight', 0.5, 3, 0.1, ''],
       ['opt:motion', 'Animation'],
       ['--t-motion', 'Animation speed', 0.2, 3, 0.1, '', '1 = normal.'],
+      ['opt:cursor', 'Mouse glow', 'both = page and card edges'],
+      ['--t-cursor-a', 'Glow strength', 0, 40, 0.5, ''],
+      ['--t-cursor-size', 'Glow size', 80, 900, 10, 'px'],
+      ['--t-cursor-h', 'Glow hue', 0, 360, 1, ''],
+      ['--t-cursor-c', 'Glow colour', 0, 0.25, 0.005, '', '0 = white light, higher = more colour.'],
       ['opt:avatar', 'Player badge shape'],
       ['opt:btn', 'Button style'],
     ]],
@@ -58,23 +82,23 @@
 
   const PRESETS = {
     'Neutral bento': {vars: {}, fonts: {body: 'Inter', head: 'Inter', label: 'Geist Mono'},
-      options: {texture: 'none', avatar: 'circle', labelcase: 'none', btn: 'ghost', illus: 'on', motion: 'on'}},
+      options: {texture: 'none', avatar: 'circle', labelcase: 'none', btn: 'ghost', illus: 'on', motion: 'on', cursor: 'both'}},
     'Editorial': {vars: {'--t-bg-h': '70', '--t-bg-c': '0.008', '--t-bg-l': '0.17', '--t-lift': '0.02', '--t-radius': '6px', '--t-sheen': '0', '--t-shadow': '0',
       '--t-acc-c': '0.1', '--t-hw': '400', '--t-scale': '1.32', '--t-label-track': '0.12em', '--t-line-a': '12', '--t-fs': '15px'},
       fonts: {body: 'Inter', head: 'Instrument Serif', label: 'IBM Plex Mono'},
-      options: {texture: 'none', avatar: 'square', labelcase: 'upper', btn: 'ghost', illus: 'on', motion: 'on'}},
+      options: {texture: 'none', avatar: 'square', labelcase: 'upper', btn: 'ghost', illus: 'on', motion: 'on', cursor: 'off'}},
     'Paper (light)': {vars: {'--t-bg-h': '80', '--t-bg-c': '0.008', '--t-bg-l': '0.975', '--t-lift': '-0.018', '--t-txt-l': '0.22', '--t-dim-l': '0.5',
       '--t-acc-l': '0.58', '--t-acc-c': '0.14', '--t-line-a': '12', '--t-shadow': '0.12', '--t-sheen': '0', '--t-glow': '0.15', '--t-tex-a': '6'},
       fonts: {body: 'DM Sans', head: 'DM Sans', label: 'JetBrains Mono'},
-      options: {texture: 'dots', avatar: 'circle', labelcase: 'none', btn: 'solid', illus: 'on', motion: 'on'}},
+      options: {texture: 'dots', avatar: 'circle', labelcase: 'none', btn: 'solid', illus: 'on', motion: 'on', cursor: 'cards'}},
     'Signal': {vars: {'--t-bg-l': '0.12', '--t-bg-c': '0', '--t-lift': '0.025', '--t-acc-c': '0.19', '--t-acc-l': '0.8', '--t-radius': '22px',
-      '--t-glow': '0.6', '--t-tex-a': '9', '--t-hw': '620', '--t-sheen': '0.9'},
+      '--t-glow': '0.6', '--t-tex-a': '9', '--t-hw': '620', '--t-sheen': '0.9', '--t-cursor-a': '16', '--t-cursor-c': '0.12'},
       fonts: {body: 'Geist', head: 'Space Grotesk', label: 'Geist Mono'},
-      options: {texture: 'glow', avatar: 'circle', labelcase: 'none', btn: 'pill', illus: 'on', motion: 'on'}},
+      options: {texture: 'glow', avatar: 'circle', labelcase: 'none', btn: 'pill', illus: 'on', motion: 'on', cursor: 'both', hero: 'scan', herocolour: 'gradient'}},
     'Old war room': {vars: {'--t-bg-h': '255', '--t-bg-c': '0.035', '--t-bg-l': '0.19', '--t-lift': '0.025', '--t-radius': '9px', '--t-acc-c': '0.15',
       '--t-sheen': '0', '--t-shadow': '0', '--t-glow': '0.4', '--t-tex-a': '4.5', '--t-tex-size': '24px', '--t-label-track': '0.1em', '--t-hw': '500'},
       fonts: {body: 'System sans', head: 'System sans', label: 'System mono'},
-      options: {texture: 'grid', avatar: 'hex', labelcase: 'none', btn: 'ghost', illus: 'off', motion: 'on'}},
+      options: {texture: 'grid', avatar: 'hex', labelcase: 'none', btn: 'ghost', illus: 'off', motion: 'on', cursor: 'off', hero: 'type'}},
   };
 
   // Baseline: every token's value from style.css, before theme.json is applied.
@@ -92,7 +116,12 @@
   let note = SAVED.note || '';
   let cur;
   try { cur = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch (e) { cur = null; }
-  if (!cur || !cur.vars) cur = clone(saved);
+  if (cur && cur.vars) {
+    const lim = {}; GROUPS.forEach(([, items]) => items.forEach(([id, , min, max, , unit]) => { if (id.startsWith('--')) lim[id] = [min, max, unit]; }));
+    Object.entries(cur.vars).forEach(([id, v]) => { const l = lim[id]; if (l) { const n = parseFloat(v); cur.vars[id] = Number.isFinite(n) ? Math.min(l[1], Math.max(l[0], n)) + (l[2] || '') : undefined; } });
+  }
+  const hadDraft = !!(cur && cur.vars);
+  if (!hadDraft) cur = clone(saved);
   let comparing = false;
 
   const val = id => cur.vars[id] ?? BASE[id];
@@ -144,9 +173,11 @@
   panel.innerHTML = `
     <div class="tn-head"><b>Design panel</b><span class="tn-status"></span><button class="tn-close" aria-label="Close design panel">×</button></div>
     <div class="tn-body">
+      ${T.screens ? `<div class="tn-sec open"><button class="tn-h">Screen</button><div class="tn-c"><div class="tn-presets">${Object.keys(T.screens).map(n => `<button data-screen="${esc(n)}">${esc(n)}</button>`).join('')}</div></div></div>` : ''}
       <div class="tn-sec open"><button class="tn-h">Starting points</button><div class="tn-c">
         <div class="tn-presets">${Object.keys(PRESETS).map(p => `<button data-preset="${esc(p)}">${esc(p)}</button>`).join('')}</div>
-        <p class="tn-hint">A preset replaces every setting. Tweak from there.</p></div></div>
+        <p class="tn-hint">A preset replaces every setting. Tweak from there.</p>
+        <button class="tn-replay">Replay title animation</button></div></div>
       ${GROUPS.map(([g, items], i) => `<div class="tn-sec${i === 0 ? ' open' : ''}"><button class="tn-h">${g}</button><div class="tn-c">${items.map(control).join('')}</div></div>`).join('')}
       <div class="tn-sec open"><button class="tn-h">Snapshots</button><div class="tn-c">
         <p class="tn-hint">Keep a few versions to compare. They are saved into the project with everything else.</p>
@@ -156,7 +187,7 @@
         <textarea class="tn-note" rows="4" placeholder="What you like, what feels off, what to try next. Saved with the design."></textarea></div></div>
     </div>
     <div class="tn-foot">
-      <button class="tn-save tn-primary">Save to project</button>
+      <button class="tn-save tn-primary">${T.saveLabel || 'Save to project'}</button>
       <button class="tn-compare" title="Flip between your changes and the saved design">Before / after</button>
       <button class="tn-copy" title="Copy the settings to paste into chat">Copy</button>
       <button class="tn-revert" title="Throw away unsaved changes">Revert</button>
@@ -192,7 +223,7 @@
   panel.addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.var) setVar(t.dataset.var, t.value, t.dataset.unit);
-    if (t.dataset.num && t.value !== '') { const r = panel.querySelector(`[data-var="${t.dataset.num}"]`); setVar(t.dataset.num, t.value, r.dataset.unit); }
+    if (t.dataset.num && t.value !== '' && Number.isFinite(+t.value)) { const r = panel.querySelector(`[data-var="${t.dataset.num}"]`); const v = Math.min(+r.max, Math.max(+r.min, +t.value)); setVar(t.dataset.num, String(v), r.dataset.unit); }
     if (t.classList.contains('tn-note')) note = t.value;
   });
   panel.addEventListener('change', e => {
@@ -202,6 +233,7 @@
   });
   panel.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.screen) { T.screens[b.dataset.screen](); return; }
     if (b.dataset.reset) { delete cur.vars[b.dataset.reset]; change(); }
     if (b.dataset.preset) { cur = clone(PRESETS[b.dataset.preset]); change(); flash(`Loaded "${b.dataset.preset}"`); }
     if (b.dataset.snap) { cur = clone(snapshots[b.dataset.snap]); change(); flash(`Loaded snapshot "${b.dataset.snap}"`); }
@@ -212,19 +244,42 @@
     snapshots[n] = clone(cur); i.value = ''; syncInputs(); flash(`Kept "${n}". Save to project to store it.`);
   };
   panel.querySelector('.tn-compare').onclick = () => { comparing = !comparing; apply(comparing ? saved : cur); syncInputs(); flash(comparing ? 'Showing the saved design' : 'Showing your changes'); };
+  panel.querySelector('.tn-replay').onclick = () => {
+    const h = document.querySelector('.hero-title'); if (!h) return;
+    const p = h.parentNode, n = h.cloneNode(true); p.replaceChild(n, h);
+  };
   panel.querySelector('.tn-revert').onclick = () => { cur = clone(saved); change(); flash('Back to the saved design'); };
-  const payload = () => ({...cur, snapshots, note});
+  const payload = () => ({...cur, snapshots, note, ...(T.extra ? T.extra() : {})});
   panel.querySelector('.tn-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(JSON.stringify(payload(), null, 2)); flash('Copied. Paste it into the chat.'); }
     catch (e) { flash('Could not copy. Use Save to project instead.'); }
   };
   panel.querySelector('.tn-save').onclick = async () => {
     try {
-      const r = await fetch('/__tuner/theme', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload())});
-      const d = await r.json(); if (!d.ok) throw new Error();
+      const msg = await (T.save || saveToServer)(payload());
       saved = clone({vars: cur.vars, fonts: cur.fonts, options: cur.options}); persist();
-      flash(`Saved to ${d.path}. Commit it in GitHub Desktop so Claude can see it.`, 6000);
-    } catch (e) { flash('Saving failed. Is flask still running?'); }
+      flash(msg, 6000);
+    } catch (e) { flash(e.message || 'Saving failed.'); }
+  };
+
+  async function saveToServer(data) {
+    let d;
+    try {
+      const r = await fetch('/__tuner/theme', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+      d = await r.json();
+    } catch (e) { d = null; }
+    if (!d || !d.ok) throw new Error('Saving failed. Is flask still running?');
+    return `Saved to ${d.path}.`;
+  }
+
+  // Lets the host page hand over a saved design that arrives later (the prototype loads it from storage).
+  window.TUNER_ADOPT = theme => {
+    saved = {vars: {...(theme.vars || {})}, fonts: {...SAVED.fonts, ...(theme.fonts || {})}, options: {...SAVED.options, ...(theme.options || {})}};
+    snapshots = clone(theme.snapshots || {}); note = theme.note || '';
+    panel.querySelector('.tn-note').value = note;
+    if (!hadDraft) cur = clone(saved);
+    apply(cur); syncInputs(); persist();
+    if (T.adopt) T.adopt(theme);
   };
 
   let ft;
@@ -234,8 +289,9 @@
     f.textContent = msg; f.classList.add('show'); clearTimeout(ft); ft = setTimeout(() => f.classList.remove('show'), ms);
   }
 
+  window.TUNER_PANEL = panel; window.TUNER_FLASH = flash;
   panel.querySelector('.tn-note').value = note;
   apply(cur); syncInputs(); persist();
-  let open = false; try { open = !!localStorage.getItem(OPEN_KEY); } catch (e) { /* ignore */ }
+  let open = !!T.openByDefault; try { const v = localStorage.getItem(OPEN_KEY); if (v !== null) open = !!v; } catch (e) { /* ignore */ }
   setOpen(open);
 })();

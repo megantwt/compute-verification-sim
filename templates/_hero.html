@@ -1,0 +1,26 @@
+{# Big animated title at the top of the game page. Each letter is its own span so it can animate;
+   a second, static copy on top carries the light sweep. Style: "Title" in style.css. #}
+{% set words = ["Compute", "Verification"] %}
+{% set total = (words | join("")) | length %}
+<section class="hero">
+  <div class="hero-text">
+  <h1 class="hero-title" aria-label="Compute Verification">
+    {%- set ns = namespace(i=0) -%}
+    <span class="hero-letters" aria-hidden="true">
+      {%- for w in words -%}
+      <span class="hw hw{{ loop.index }}">{% for ch in w %}<span class="ch" style="--i:{{ ns.i }};--p:{{ '%.3f' % (ns.i / (total - 1)) }}">{{ ch }}</span>{% set ns.i = ns.i + 1 %}{% endfor %}</span>{% if not loop.last %} {% endif %}
+      {%- endfor -%}
+    </span>
+    <span class="hero-sheen" aria-hidden="true">
+      {%- for w in words -%}
+      <span class="hw">{% for ch in w %}<span class="cs">{{ ch }}</span>{% endfor %}</span>{% if not loop.last %} {% endif %}
+      {%- endfor -%}
+    </span>
+    <span class="hero-scan" aria-hidden="true"></span>
+  </h1>
+  </div>
+  <figure class="hero-vis" aria-hidden="true">
+    <canvas></canvas>
+    <figcaption class="mono hero-readout">One training run · <b>10</b> chips · <b>5</b> declared</figcaption>
+  </figure>
+</section>
