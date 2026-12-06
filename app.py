@@ -18,6 +18,13 @@ app.context_processor(theme.context)
 
 
 def scenario_arg(value):
+    """Check that a scenario name is one the game knows ("dom" or "int").
+
+    Pseudocode:
+        if value is not a key of params.SCENARIOS:
+            stop the request with error 400
+        return value
+    """
     if value not in P.SCENARIOS:
         abort(400, "Unknown scenario")
     return value
@@ -27,28 +34,20 @@ def scenario_arg(value):
 STRIP_TRICK = {"pow": "edit", "intel": "hidden", "kyc": "cloud", "ins": "unreg"}
 
 
-def slot_compare():
-    """For slots with a today and a future check: how often each, alone, catches 5 chips hidden each way, at steps 1-3."""
-    out = {}
-    for sc, s in P.SCENARIOS.items():
-        out[sc] = {}
-        cmap = E.catch_map(sc)
-        for slot in LAYERS:
-            ids = [c["id"] for c in CHECKS if c["layer"] == slot and (s["spies"] or not c.get("intl_only"))]
-            if len(ids) < 2 or len({CHECK[i]["ready"] for i in ids}) < 2:
-                continue
-            tricks = [t for t in TRICK_IDS if any(i in cmap[t] for i in ids)]
-            out[sc][slot] = {"checks": ids, "rows": [
-                {"trick": t, "name": TRICK[t]["name"],
-                 "vals": {i: [E.detect(sc, {t: P.HIDDEN_CHIPS}, {i: lvl})["any"] for lvl in (1, 2, 3)] for i in ids}}
-                for t in tricks]}
-            out[sc][slot]["rows"] = [r for r in out[sc][slot]["rows"] if any(max(v) > 0.005 for v in r["vals"].values())]
-    return out
-
-
 def risk_from():
-    """For each technique, the first number of chips at which adding one more moves its chance of being caught
-    up a band (to an even chance or worse) against the checks the Developer faces. None if that never happens."""
+    """For each trick, find the chip count at which piling on one more chip makes it noticeably riskier.
+
+    Used for the red warnings on the Developer page.
+
+    Pseudocode:
+        for each scenario:
+            for each trick:
+                for k = 0 .. 5 chips: p[k] = chance today's checks catch k chips hidden with this trick
+                answer = first k (from 2) where the trick has a warning message,
+                         band(p[k]) is "Even chance" or worse, and band(p[k]) > band(p[k - 1])
+                (None if that never happens)
+        return {scenario: {trick: answer}}
+    """
     band = lambda p: 0 if p < .15 else 1 if p < .35 else 2 if p < .65 else 3 if p < .85 else 4
     out = {}
     for sc in P.SCENARIOS:
@@ -60,8 +59,17 @@ def risk_from():
 
 
 def tracker():
-    """Live tracker: for every way of funding the checks (step 0-3 each), how often each hiding technique
-    would be caught with all 5 chips, assuming any R&D works. Keyed by the steps as a string, in CHECK_IDS order."""
+    """Pre-compute the chance of catching each trick for every possible way of funding the checks.
+
+    Pseudocode:
+        for each scenario:
+            ids = the checks available in that scenario
+            for every combination of steps (0-3) across those checks:
+                levels = the checks with a step above 0
+                row = for each trick: chance (in %) of catching all 5 chips hidden that way
+                table[steps as a string, e.g. "10203"] = row
+        return {scenario: {"checks": ids, "table": table}}
+    """
     import itertools
     out = {}
     for sc, s in P.SCENARIOS.items():
@@ -78,7 +86,16 @@ TRACKER = tracker()   # computed once at start-up (about 5,000 setups)
 
 
 def strips():
-    """Catch chance for piles of 1, 3 and 5 chips, per size-sensitive check and step."""
+    """Chance each size-sensitive check catches 1, 3 or 5 hidden chips, at each step.
+
+    Pseudocode:
+        for each scenario:
+            for each check whose strength depends on how many chips are hidden:
+                trick = the trick that check is shown against (STRIP_TRICK)
+                for step 1, 2, 3:
+                    values = [chance it catches 1, 3 and 5 chips hidden with that trick]
+        return {scenario: {check: {step: values}}}
+    """
     out = {}
     for sc in P.SCENARIOS:
         out[sc] = {}
@@ -95,32 +112,49 @@ def strips():
 
 @app.route("/")
 def game():
+    """Serve the game page (the game itself is drawn in the browser by static/game.js).
+
+    Pseudocode:
+        return the game.html template
+    """
     return render_template("game.html")
 
 
 @app.route("/about")
 def about():
+    """Serve the About page.
+
+    Pseudocode:
+        return the about.html template
+    """
     return render_template("about.html")
 
 
 @app.route("/methods")
 @app.route("/limits")
 def old_pages():
-    """The old "Checks explained" and "Limits" pages are now part of About."""
+    """Send anyone using the old /methods or /limits links to the About page.
+
+    Pseudocode:
+        redirect to /about
+    """
     return redirect(url_for("about"))
-
-
-def methods():
-    layers = [(name, [c for c in CHECKS if c["layer"] == name]) for name in LAYERS]
-    return render_template("methods.html", layers=layers, READINESS=READINESS)
-
-
-def limits():
-    return render_template("limits.html", P=P, checks=CHECKS)
 
 
 @app.route("/inspect")
 def inspect_page():
+    """The "See how this was worked out" page: one example audit shown in full.
+
+    Pseudocode:
+        scenario = the ?scenario= argument (checked by scenario_arg)
+        layout   = where the 5 chips were hidden (the ?layout= JSON)
+        if ?coins= is given: levels = the steps those coins buy
+        else:                levels = today's checks for this scenario
+        works = which checks survived development (the ?works= JSON), if given
+        data = audit.inspect(scenario, layout, levels, works, seed)
+        if any argument is malformed: stop with error 400
+        return the inspect.html template filled with data
+    """
     sc = scenario_arg(request.args.get("scenario", "dom"))
     try:
         layout = json.loads(request.args.get("layout", "{}"))
@@ -141,6 +175,17 @@ def inspect_page():
 
 @app.route("/api/content")
 def api_content():
+    """Everything the browser needs to draw the game, sent once when the page loads.
+
+    Pseudocode:
+        return JSON with:
+            the checks, the tricks (without internal variants), the scenarios,
+            readiness labels, which checks can catch which tricks,
+            each scenario's rules (coins, keys, spies, tampering, insider rates),
+            today's checks, chip count, audits per run,
+            the pre-computed tracker, risk warnings and the chip counts that trigger them,
+            the number of possible hiding plans, and the size strips
+    """
     return jsonify({
         "checks": CHECKS, "tricks": [t for t in TRICKS if not t.get("variant_of")], "scenarios": SCENARIOS, "readiness": READINESS, "layers": LAYERS,
         "catchmap": {sc: E.catch_map(sc) for sc in P.SCENARIOS}, "catchhow": E.HOW,
@@ -152,13 +197,26 @@ def api_content():
 
 
 def body():
+    """Read the JSON a browser posted, and its scenario.
+
+    Pseudocode:
+        data = the request's JSON (or {} if there is none)
+        scenario = data["scenario"] (default "dom"), checked by scenario_arg
+        return data, scenario
+    """
     data = request.get_json(silent=True) or {}
     return data, scenario_arg(data.get("scenario", "dom"))
 
 
 @app.route("/api/estimate", methods=["POST"])
 def api_estimate():
-    """Live risk while the Prover places chips (fast closed-form estimate)."""
+    """Instant estimate of how likely today's checks are to catch a hiding plan.
+
+    Pseudocode:
+        data, scenario = body()
+        layout = number of chips on each trick (missing tricks = 0)
+        return estimate.detect(scenario, layout, today's checks) as JSON
+    """
     data, sc = body()
     layout = {t: int(data.get("layout", {}).get(t, 0)) for t in TRICK_IDS}
     return jsonify(E.detect(sc, layout, P.BASELINE[sc]))
@@ -166,6 +224,13 @@ def api_estimate():
 
 @app.route("/api/prover", methods=["POST"])
 def api_prover():
+    """The Developer's turn: score the player's hiding plan against today's checks.
+
+    Pseudocode:
+        data, scenario = body()
+        try:    return audit.prover_audit(scenario, data["layout"]) as JSON
+        except: return the error message with status 400 (e.g. not exactly 5 chips placed)
+    """
     data, sc = body()
     try:
         return jsonify(audit.prover_audit(sc, data.get("layout", {})))
@@ -175,6 +240,13 @@ def api_prover():
 
 @app.route("/api/verifier", methods=["POST"])
 def api_verifier():
+    """The Regulator's turn: run the player's funded checks against the Developer's best response.
+
+    Pseudocode:
+        data, scenario = body()
+        try:    return audit.verifier_audit(scenario, data["coins"]) as JSON
+        except: return the error message with status 400 (e.g. too many coins or keys)
+    """
     data, sc = body()
     try:
         return jsonify(audit.verifier_audit(sc, data.get("coins", {})))
@@ -184,6 +256,12 @@ def api_verifier():
 
 @app.route("/api/coverage", methods=["POST"])
 def api_coverage():
+    """The Debrief table: how well each check, alone, catches each trick.
+
+    Pseudocode:
+        data, scenario = body()
+        return audit.coverage(scenario, data["levels"], data["works"]) as JSON
+    """
     data, sc = body()
     levels = data.get("levels")
     works = data.get("works")

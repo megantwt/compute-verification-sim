@@ -1,31 +1,54 @@
-// Data centre zoom: one isometric scene on a canvas, with a camera that eases between stops.
-// Built on the same pattern as isowave.js (DPR-aware canvas, ResizeObserver, one rAF loop).
-// Lines are always 1 screen pixel, so detail stays crisp however far you zoom in.
+/* Draw the zoomable isometric data centre on a canvas and return controls for it.
+ *
+ * Used three ways: the briefing (4 zoom levels), the Developer page (one frame per trick) and the
+ * Regulator page (one frame per check), each with a Without/With state.
+ *
+ * Pseudocode:
+ *   set up the canvas, colours and the isometric projection
+ *   build a display list of every shape (ground, power yard, halls, racks, servers, chips,
+ *       and the extra shapes each trick or check needs), sorted back to front
+ *   define the camera stops (briefing levels, or one frame per trick/check)
+ *   every animation frame (frame):
+ *       ease the camera towards the current stop (zooming on a log scale)
+ *       draw every shape that is on screen and detailed enough for this zoom
+ *       draw the moving workload links between chips, then crisp screen-space labels and boxes
+ *       on the Developer/Regulator pages draw that frame's overlay (devOverlay / regOverlay)
+ *   return {go(n), show(id), setPhase(0 or 1), stop, count}
+ */
 function mountDCZoom(root, opts = {}) {
   const cv = root.querySelector('canvas'), ctx = cv.getContext('2d');
   const C = {bg: '#0d0e10', ln: '#cfcdc4', dim: '#4a4945', f0: '#111215', f1: '#16171a', f2: '#1c1d21', led: '#8a8880', chip: '#e8e6df', chipF: '#e8e6df', txt: '#b4b2a9', hud: '#f1efe8', exp: '#8a8880', gpu: '#85B7EB', cpu: '#EF9F27', hide: '#F0997B'};
   const DEV = !!opts.hiding, REG = !!opts.checks, BRIEF = !DEV && !REG;   // briefing, Developer page, Regulator page
   const K = Math.cos(Math.PI / 6), S0 = 12;                  // base: 1 world unit = 12px at zoom 1
+  /* Project a 3D point (x, y, z) to 2D isometric screen coordinates. */
   const iso = (x, y, z = 0) => [(x - y) * K * S0, (x + y) * 0.5 * S0 - z * S0];
   let W = 0, H = 0, dpr = 1;
   let FS = 11;                                        // label size in the picture: the page's small text size
+  /* Match the canvas to its on-screen size and pixel density, and read the label font size. */
   function size() { FS = parseFloat(getComputedStyle(cv).fontSize) || 11; const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   new ResizeObserver(size).observe(cv);
 
   // ---------- scene: a display list sorted back to front ----------
   const L = [];
+  /* Add a shape to the display list with its depth (for back-to-front drawing), bounding box and detail level. */
   const add = (depth, draw, bb, lod = 0) => L.push({depth, draw, bb, lod});
+  /* The three visible faces (left, right, top) of a box, projected to the screen. */
   function boxPts(x, y, z, w, d, h) { return {
     left: [iso(x, y + d, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x, y + d, z + h)],
     right: [iso(x + w, y, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x + w, y, z + h)],
     top: [iso(x, y, z + h), iso(x + w, y, z + h), iso(x + w, y + d, z + h), iso(x, y + d, z + h)]}; }
+  /* Bounding box [minX, minY, maxX, maxY] of a list of screen points. */
   const bbOf = pts => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; pts.forEach(([px, py]) => { a = Math.min(a, px); b = Math.min(b, py); c = Math.max(c, px); d = Math.max(d, py); }); return [a, b, c, d]; };
+  /* Draw a closed polygon, filled and/or outlined. */
   function poly(pts, fill, stroke) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); } }
+  /* Draw a line through a list of points. */
   function line(pts, col) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = col; ctx.stroke(); }
+  /* Add an isometric box to the scene, optionally with extra detail drawn on top. */
   function box(x, y, z, w, d, h, o = {}) {
     const p = boxPts(x, y, z, w, d, h), extra = o.extra;
     add(x + w + y + d + z * 0.01 + (o.bias || 0), () => { poly(p.left, C.f1, C.ln); poly(p.right, C.f2, C.ln); poly(p.top, o.topFill || C.f0, C.ln); if (extra) extra(); }, bbOf([...p.left, ...p.right, ...p.top]), o.lod || 0);
   }
+  /* Add an upright cylinder (tank or cooling unit) to the scene. */
   function cyl(x, y, z, r, h, o = {}) {           // upright cylinder (tank, cooling fan housing)
     const c0 = iso(x, y, z), c1 = iso(x, y, z + h), rx = r * 1.2247 * S0, ry = r * 0.7071 * S0;
     add(x + y + r * 2, () => {
@@ -34,8 +57,11 @@ function mountDCZoom(root, opts = {}) {
       if (o.fan) { ctx.beginPath(); ctx.ellipse(c1[0], c1[1], rx * .6, ry * .6, 0, 0, Math.PI * 2); ctx.strokeStyle = C.dim; ctx.stroke(); }
     }, [c1[0] - rx, c1[1] - ry, c0[0] + rx, c0[1] + ry]);
   }
+  /* Draw a fan (two ellipses) on a rooftop unit. */
   const fan = (x, y, z, r) => { const c = iso(x, y, z); ctx.beginPath(); ctx.ellipse(c[0], c[1], r * 1.2247 * S0, r * .7071 * S0, 0, 0, Math.PI * 2); ctx.strokeStyle = C.ln; ctx.stroke(); ctx.beginPath(); ctx.ellipse(c[0], c[1], r * .5 * 1.2247 * S0, r * .5 * .7071 * S0, 0, 0, Math.PI * 2); ctx.strokeStyle = C.dim; ctx.stroke(); };
+  /* Add a flat polygon (floor, road, wall) to the scene. */
   const flat = (pts3, fill, stroke, depth) => { const p = pts3.map(q => iso(...q)); add(depth, () => poly(p, fill, stroke), bbOf(p)); };
+  /* Add a line (fence, cable, grid line) to the scene. */
   const wire = (pts3, col, depth, lod = 0) => { const p = pts3.map(q => iso(...q)); add(depth, () => line(p, col), bbOf(p), lod); };
 
   // Ground and perimeter
@@ -46,7 +72,7 @@ function mountDCZoom(root, opts = {}) {
   flat([[-22, 12.5, 0], [-20, 12.5, 0], [-20, 14, 0], [-22, 14, 0]], C.f1, null, -97);                 // gate road
   flat([[-20, 12.5, 0], [-2, 12.5, 0], [-2, 14, 0], [-20, 14, 0]], '#141518', C.dim, -97);
 
-  // Power: pylons, substation yard
+  /* Add an electricity pylon. */
   function pylon(x, y) { const b = [iso(x - .4, y, 0), iso(x + .4, y, 0)], t = iso(x, y, 6), a = [iso(x - 1.3, y, 5), iso(x + 1.3, y, 5)], a2 = [iso(x - 1, y, 3.8), iso(x + 1, y, 3.8)], m = [iso(x - .2, y, 3), iso(x + .2, y, 3)];
     add(x + y, () => { line([b[0], m[0], t, m[1], b[1]], C.ln); line([b[0], m[1]], C.dim); line([b[1], m[0]], C.dim); line(a, C.ln); line(a2, C.ln); }, bbOf([...b, t, ...a])); }
   pylon(-21, -9); pylon(-17, -9);
@@ -64,7 +90,7 @@ function mountDCZoom(root, opts = {}) {
   // Parking
   for (let k = 0; k < 8; k++) wire([[-12 + k * 1.1, 8.5, 0], [-12 + k * 1.1, 10.5, 0]], C.dim, -50);
 
-  // Roofed halls with rooftop chillers
+  /* Add a data hall with a roof and rows of rooftop chillers. */
   function roofedHall(x, y, w, d) {
     box(x, y, 0, w, d, 2.4);
     for (let i = 0; i < Math.floor(w / 1.6); i++) for (let j = 0; j < Math.floor(d / 2.6); j++) box(x + .4 + i * 1.6, y + .5 + j * 2.6, 2.4, 1.1, 1.8, .45, {extra: () => { fan(x + .95 + i * 1.6, y + 1.05 + j * 2.6, 2.85, .3); fan(x + .95 + i * 1.6, y + 1.85 + j * 2.6, 2.85, .3); }, bias: 40});
@@ -83,6 +109,7 @@ function mountDCZoom(root, opts = {}) {
   flat([[HX, HY, 0], [HX + HW, HY, 0], [HX + HW, HY, HH], [HX, HY, HH]], C.f2, C.ln, 0.7);
   flat([[HX, HY, 0], [HX, HY + HD, 0], [HX, HY + HD, HH], [HX, HY, HH]], C.f1, C.ln, 0.7);
   const RW = .6, RD = .6, RH = 1.5, ROWS = 4, COLS = 15;
+  /* Floor position of the rack in row r, column c of the open hall. */
   const rackAt = (r, c) => [HX + .7 + c * .78, HY + .9 + r * 1.75];
   const MOVED = [[2, 12], [2, 13], [2, 14]];        // Developer page: racks that get driven to the secret site
   const SEL = {r: 3, c: 10}; const [SX, SY] = rackAt(SEL.r, SEL.c);
@@ -134,12 +161,15 @@ function mountDCZoom(root, opts = {}) {
 
   // ---------- hiding techniques (Developer page only) ----------
   const HL = {};                                  // trick id -> highlight amount (eased)
+  /* How strongly a trick or check is highlighted: on the Developer/Regulator pages only the current frame's one. */
   const hl = id => (DEV || REG ? (focus === id ? 1 : 0) : 1);   // Developer page: one technique per frame
+  /* Add a dashed orange box that appears only in a trick's frame (e.g. the secret site). */
   function ghost(x, y, z, w, d, h, id, alpha = () => 1) {
     const p = boxPts(x, y, z, w, d, h);
     add(x + w + y + d + z * .01 + .02, () => { if (!opts.hiding) return; const a = hl(id) * alpha(); if (a < .01) return; ctx.save(); ctx.globalAlpha = a; ctx.setLineDash([4 / zoom, 3 / zoom]);
       [p.left, p.right, p.top].forEach(f => poly(f, 'rgba(240,153,123,.07)', C.hide)); ctx.restore(); }, bbOf([...p.left, ...p.right, ...p.top]));
   }
+  /* Add a rack drawn as a solid orange rack or an empty dashed gap, faded by alpha(). */
   function rackBox(x, y, depthBias, alpha, dashed, col = C.hide, top = 'rgba(240,153,123,.18)') {   // an orange-outlined rack, solid or as an empty dashed spot
     const p = boxPts(x, y, 0, RW, RD, RH);
     add(x + RW + y + RD + depthBias, () => { const a = alpha(); if (a < .01) return; ctx.save(); ctx.globalAlpha = a; if (dashed) ctx.setLineDash([3 / zoom, 2 / zoom]); const cl = typeof col === 'function' ? col() : col;
@@ -180,6 +210,7 @@ function mountDCZoom(root, opts = {}) {
   L.sort((a, b) => a.depth - b.depth);
 
   // ---------- stops ----------
+  /* Camera framing for a rectangle of the ground. */
   const fit = (x0, y0, x1, y1, pad = 1) => { const a = iso(x0, y1), b = iso(x1, y0), c = iso(x1, y1), d = iso(x0, y0); const bb = bbOf([a, b, c, d]); return {cx: (bb[0] + bb[2]) / 2, cy: (bb[1] + bb[3]) / 2 - 10, w: (bb[2] - bb[0]) * pad, h: (bb[3] - bb[1]) * pad}; };
   const trayC = iso(TX + TW / 2, TY + TD / 2, TZ);
   const chipBB = bbOf(GPU.flatMap(g => [iso(g.x, g.y, TZ), iso(g.x + g.w, g.y, TZ), iso(g.x, g.y + g.d, TZ), iso(g.x + g.w, g.y + g.d, TZ)]));
@@ -210,14 +241,27 @@ function mountDCZoom(root, opts = {}) {
   ];
   const FR = DEV ? FRAMES : REG ? RFRAMES : null;
   const STOPS = FR || BASE;
+  /* Which frame or zoom level is showing (a trick/check id, or fac/hall/server/run on the briefing). */
   const kind = () => FR ? FR[stop].id : ['fac', 'hall', 'server', 'run'][stop];
+  /* Zoom level that fits a stop's width and height into the canvas. */
   const zoomFor = s => Math.min(W / s.w, H / s.h);
 
   // ---------- camera ----------
   let ph = 0, phT = 0, phAt = 0, focus = null, stop = opts.start || 0, from = null, to = null, t0 = 0, cam = null, zoom = 1, work = 0, workT = 0;
   const DUR = 1300;
+  /* Smooth start-and-stop easing curve for camera moves (cubic in-out). */
   const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  /* Camera position and zoom for a stop. */
   function camOf(s) { return {cx: s.cx, cy: s.cy, z: zoomFor(s)}; }
+  /* Move the camera to stop n.
+   *
+   * Pseudocode:
+   *   clamp n to the stops
+   *   from = current camera, to = stop n's camera, start the move clock
+   *   set the focus (which trick or check this frame shows)
+   *   switch the workload links on for chip-level frames, off otherwise
+   *   reset to the Without state, and tell the page (onPhase, onStop)
+   */
   function go(n) {
     n = Math.max(0, Math.min(STOPS.length - 1, n)); if (!W) return;
     from = cam ? {...cam} : camOf(STOPS[n]); to = camOf(STOPS[n]); t0 = performance.now(); stop = n; focus = FR ? FR[n].id : null;
@@ -243,6 +287,19 @@ function mountDCZoom(root, opts = {}) {
     [2, () => iso(TX + .13, TY + .09, TZ + .035), 'CPUs', 'run the server · e.g. Intel Xeon, AMD EPYC', 'cpu', -60, -70],
   ];
 
+  /* Draw one animation frame (runs about 60 times a second).
+   *
+   * Pseudocode:
+   *   if the canvas left the page: stop
+   *   if the camera is moving: ease it (log-scale zoom, centre kept steady)
+   *   ease the workload-links and Without/With amounts
+   *   clear the canvas, apply the camera transform
+   *   draw each display-list shape that is on screen and allowed at this zoom
+   *   draw the dashed links between working chips
+   *   draw the labels in screen space (briefing labels, or the Developer page's site labels)
+   *   on the briefing's chip level, draw the Run and Log boxes
+   *   draw the Developer or Regulator overlay for the current frame
+   */
   function frame(now) {
     if (!cv.isConnected) return;                // the game re-rendered: this instance is done
     requestAnimationFrame(frame);
@@ -326,9 +383,17 @@ function mountDCZoom(root, opts = {}) {
   // ---------- Text boxes in the picture: one layout kit, so every box lines up the same way ----------
   // All text is drawn centred on its row (textBaseline 'middle'); row height and padding follow the small text size.
   const LH = () => Math.round(FS * 1.55), PAD = 9, MONO = () => `${FS}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  /* Split text into lines that fit a width in the picture's label font. */
   function wrap(text, maxW) { ctx.font = MONO(); const out = []; let cur = '';
     text.split(' ').forEach(w => { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; }); if (cur) out.push(cur); return out; }
-  // rows: [[text, colour], …] or [[text, colour, rightText, rightColour], …]
+  /* Draw a text box in the picture: dark fill, outline, one text row per line (optional right-hand column).
+   *
+   * Pseudocode:
+   *   height = padding + rows * row height
+   *   fill and outline the box
+   *   for each row: draw its text centred on the row (and its right-hand text, if any)
+   *   return the height
+   */
   function card(x, y, w, rows, col, rightAt) {
     const h = PAD * 2 + rows.length * LH();
     ctx.fillStyle = 'rgba(13,14,16,.93)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
@@ -337,15 +402,19 @@ function mountDCZoom(root, opts = {}) {
       if (rt) { ctx.fillStyle = rc || C.txt; ctx.fillText(rt, x + (rightAt || w * .6), cy); } });
     return h;
   }
-  const panel = (x, y, w, lines, col) => card(x, y, w, lines.map((l, i) => [l, i ? C.txt : col]), col);
+  /* Draw a box with a title row and wrapped body text. */
   const note = (x, y, w, title, body, col) => card(x, y, w, [[title, col], ...wrap(body, w - 20).map(l => [l, C.txt])], col);
+  /* Draw a one-line tag centred on a point (optionally with a dashed outline). */
   function pill(cx, cy, text, col, dashed) {          // a one-line tag centred on (cx, cy)
     ctx.font = MONO(); const tw = ctx.measureText(text).width, h = FS + 8, w = tw + 12, x = Math.round(cx - w / 2), y = Math.round(cy - h / 2);
     ctx.fillStyle = 'rgba(13,14,16,.9)'; ctx.fillRect(x, y, w, h); ctx.save(); if (dashed) ctx.setLineDash([3, 2]); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1); ctx.restore();
     ctx.fillStyle = col; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(text, cx, y + h / 2 + .5); ctx.textAlign = 'left';
   }
+  /* Draw a one-line tag just above a point. */
   const tag = (x, yBottom, text, col, dashed) => pill(x, yBottom - (FS + 8) / 2, text, col, dashed);   // sits just above a point
+  /* Draw a text box in the top-right corner. */
   const rightCard = (rows, col, w = 260) => card(W - w - 14, 14, w, rows, col);
+  /* Outline a group of chips with an isometric rectangle and label it (used for training runs). */
   function outline(gs, toScreen, col, label, dash) {
     const x0 = Math.min(...gs.map(g => g.x)) - .012, x1 = Math.max(...gs.map(g => g.x + g.w)) + .012, y0 = Math.min(...gs.map(g => g.y)) - .012, y1 = Math.max(...gs.map(g => g.y + g.d)) + .012, z = TZ + .021;
     const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => toScreen(iso(x, y, z)));
@@ -353,6 +422,12 @@ function mountDCZoom(root, opts = {}) {
     const lp = toScreen(iso(x0, y1, z)); ctx.font = MONO(); const tw = ctx.measureText(label).width;
     pill(lp[0] - tw / 2 - 14, lp[1], label, col);
   }
+  /* Draw the bottom strip: WITHOUT or WITH, and what that state shows.
+   *
+   * Pseudocode:
+   *   pick the Without or With text and colour from the current state
+   *   wrap the text to fit, size the strip to it, draw it at the bottom of the canvas
+   */
   function status(before, after) {                  // bottom strip: which state we are in, and what it means
     const after_ = ph > .5, text = after_ ? after : before, col = after_ ? C.hide : C.hud, word = (opts.phaseWords || ['WITHOUT', 'WITH'])[after_ ? 1 : 0];
     ctx.font = MONO(); const lab = Math.max(ctx.measureText('WITHOUT').width, ctx.measureText('WITH').width) + 26;
@@ -362,6 +437,18 @@ function mountDCZoom(root, opts = {}) {
     [0, 1].forEach(i => { ctx.fillStyle = (i === 1) === after_ ? col : '#3a3936'; ctx.fillRect(26 + i * 12, y + h - PAD - 2, 8, 3); });
     ctx.fillStyle = C.txt; lines.forEach((l, i) => ctx.fillText(l, 14 + lab, y + PAD + (i + .5) * LH()));
   }
+  /* Draw the Regulator frame's extras: its description box, tags, numbers and Without/With strip.
+   *
+   * Pseudocode:
+   *   draw the check's name and description in the top-left box
+   *   registry: in With, tag the missing racks and show registry vs counted chips
+   *   power:    in With, show the meter and declared vs measured load
+   *   logs:     list each chip's log; in With, show the seals and the broken one
+   *   proof of training: outline the two declared runs; in With, show that run 2 continues run 1
+   *   intelligence: a satellite; in With, it spots the hidden site
+   *   insiders: staff figures; in With, one of them speaks up
+   *   draw the Without/With strip for the check
+   */
   function regOverlay(now, toScreen) {
     const id = focus, txt = (opts.notes || {})[id]; if (!txt) return;
     note(14, 14, Math.min(360, W * .52), txt[0], txt[1], C.hud);
@@ -411,6 +498,16 @@ function mountDCZoom(root, opts = {}) {
     }
   }
 
+  /* Draw the Developer frame's extras: the trick's description box, tags, tables and Without/With strip.
+   *
+   * Pseudocode:
+   *   draw the trick's name and description in the top-left box
+   *   split the run: one 10-chip run (Without) vs two 5-chip runs (With), with the limit table
+   *   tamper with logs: the logs table; in With, chip 7's entry reads idle
+   *   unregistered chips: the registry list; in With, chip 7 has no ID
+   *   move chips / hidden data centre / cloud: the site drawings do the work; just the strip
+   *   draw the Without/With strip for the trick
+   */
   function devOverlay(now, toScreen) {
     const id = focus, txt = (opts.notes || {})[id]; if (!txt) return;
     note(14, 14, Math.min(360, W * .52), txt[0], txt[1], C.hide);
@@ -447,7 +544,9 @@ function mountDCZoom(root, opts = {}) {
   requestAnimationFrame(frame);
   // first stop once the canvas has a size
   const wait = setInterval(() => { if (W) { clearInterval(wait); cam = null; go(stop); from = null; } }, 30);
+  /* Show the frame for a trick or check id. */
   function show(id) { const n = (FR || []).findIndex(f => f.id === id); if (n >= 0) go(n); }
+  /* Switch between Without (0) and With (1), and tell the page. */
   function setPhase(v) { phT = v ? 1 : 0; opts.onPhase && opts.onPhase(phT); }      // before / after, chosen by the player
   if (DEV || REG) cv.addEventListener('click', () => setPhase(!phT));
   return {go, show, setPhase, get stop() { return stop; }, count: STOPS.length};

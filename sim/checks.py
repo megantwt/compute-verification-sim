@@ -1,8 +1,11 @@
-"""The Verifier's eight checks, each run as code over what it received.
+"""The Regulator's checks, each run as code over what it received (used for the Inspect page).
 
-Checks read only what a Verifier could see: the registry, submitted logs
-and heads, declared runs, snapshots, tap observations, meter readings,
-and reports from people. They never read the `truth` table, except
+The game uses six: registry, power metering, attested logs, proof of training,
+insider reporting and (internationally) intelligence. Location tracking, network
+taps and cloud customer checks are kept from an earlier version but are not used.
+
+Checks read only what a regulator could see: the registry, submitted logs
+and heads, declared runs, snapshots, meter readings and reports from people. They never read the `truth` table, except
 where noted for the Verifier's own field work (power-alarm follow-up
 inspections and intelligence), which is modelled as a chance of finding
 what is physically there.
@@ -15,6 +18,17 @@ from .world import entry_hash, head_message, sign
 
 
 def check_registry(db, rng, level):
+    """Registry and inspections: find registered chips that went silent or went missing.
+
+    Pseudocode:
+        silent = registered chips that handed in no log
+        if any are silent:
+            with the step's confirmation chance, inspectors confirm they were not really switched off -> caught
+        moved = registered chips not at their registered site
+        if any moved:
+            with the step's counting chance, inspectors count chips in person and find the gap -> caught
+        return (caught?, what the inspectors found)
+    """
     notes, hit = [], False
     silent = [r[0] for r in db.execute(
         "SELECT chip_id FROM registry WHERE chip_id NOT IN (SELECT chip_id FROM log_heads)")]
@@ -37,7 +51,20 @@ def check_registry(db, rng, level):
 
 
 def verify_chain(db, chip_id, key):
-    """Return None if a chip's signed log is intact, else what is wrong."""
+    """Check one chip's sealed log; return None if intact, else what is wrong.
+
+    Pseudocode:
+        if the chip handed in nothing: return None   (the registry check deals with silence)
+        prev = "genesis"
+        for each entry in order:
+            a gap in the numbering -> "entry is missing"
+            previous-hash or own hash does not add up -> "breaks the hash chain"
+            seal does not match sign(chip key, hash) -> "does not match the chip's seal"
+            prev = this entry's hash
+        end marker does not point at the last entry -> "does not end where the chip says"
+        end marker's seal does not match -> "entries were removed"
+        return None
+    """
     head = db.execute("SELECT last_seq, last_hash, signature FROM log_heads WHERE chip_id = ?", (chip_id,)).fetchone()
     if head is None:
         return None  # nothing submitted: the registry check deals with silence
@@ -63,6 +90,13 @@ def verify_chain(db, chip_id, key):
 
 
 def check_logs(db, rng, level, scenario="dom"):
+    """Attested chip logs: verify every sealed log the regulator received.
+
+    Pseudocode:
+        bad = chips with signed logging whose verify_chain finds a problem
+        if any: return (caught, the first problem and how many chips fail)
+        return (not caught, "every log is intact")
+    """
     bad = []
     for chip_id, key in db.execute("SELECT id, key FROM chips WHERE has_log_feature = 1").fetchall():
         problem = verify_chain(db, chip_id, key)
@@ -75,6 +109,14 @@ def check_logs(db, rng, level, scenario="dom"):
 
 
 def check_snapshots(db, rng, level):
+    """Proof of training: see if a declared "separate" model continues another's training.
+
+    Pseudocode:
+        model1 = Model-1's fingerprints
+        linked = Model-2 chips whose first fingerprint points at one of Model-1's
+        if any are linked: return (caught, "together they used N chips, over the limit")
+        return (not caught, "no model links back to another")
+    """
     model1 = {r[0] for r in db.execute("SELECT hash FROM snapshots WHERE run_id = 'Model-1'")}
     linked = db.execute("SELECT chip_id FROM snapshots WHERE run_id = 'Model-2'").fetchall()
     linked = [c for (c,) in linked if db.execute(
@@ -87,6 +129,12 @@ def check_snapshots(db, rng, level):
 
 
 def check_location(db, rng, level):
+    """Location tracking (not used in the current game; kept from an earlier version).
+
+    Pseudocode:
+        slow = chips that answered location challenges too slowly
+        return (caught if any are slow, explanation)
+    """
     slow = [r[0] for r in db.execute("SELECT chip_id FROM pings WHERE answered_in_time = 0")]
     if slow:
         return True, f"{len(slow)} chip(s) answered location challenges too slowly to be at the declared site."
@@ -94,7 +142,13 @@ def check_location(db, rng, level):
 
 
 def check_taps(db, rng, level):
-    """Taps see real activity. Compare with what the logs claim."""
+    """Network taps (not used in the current game; kept from an earlier version).
+
+    Pseudocode:
+        for each chip the taps saw working:
+            if its log claims zero compute during training: flag it
+        return (caught if any are flagged, explanation)
+    """
     flagged = []
     for (chip_id,) in db.execute("SELECT chip_id FROM traffic WHERE active = 1").fetchall():
         claimed = db.execute(
@@ -109,6 +163,16 @@ def check_taps(db, rng, level):
 
 
 def check_power(db, rng, level):
+    """Power metering: compare the site's electricity use with its declared work.
+
+    Pseudocode:
+        if no meter: return (not caught, "no meter")
+        excess = measured / expected - 1
+        if excess is within the alarm threshold (a set number of noise widths): return (not caught, reading)
+        inspectors follow up:
+            if hidden chips really run at the declared site: return (caught, reading)
+            else: return (not caught, "false alarm")
+    """
     row = db.execute("SELECT expected, measured FROM readings").fetchone()
     if row is None:
         return False, "No meter installed."
@@ -128,13 +192,25 @@ def check_power(db, rng, level):
 
 
 def _people(db, rng, chance):
+    """Count the people who know and how many of them give it away.
+
+    Pseudocode:
+        knowers = number of staff who know
+        hits = how many of them draw under the given chance
+        return knowers, hits
+    """
     knowers = db.execute("SELECT COUNT(*) FROM staff WHERE knows = 1").fetchone()[0]
     hits = sum(1 for _ in range(knowers) if rng.random() < chance)
     return knowers, hits
 
 
 def check_insiders(db, rng, level, scenario):
-    """Whistleblower programme plus staff interviews."""
+    """Insider reporting: whistleblower programme plus staff interviews.
+
+    Pseudocode:
+        knowers, hits = _people(chance one person talks)
+        return (caught if anyone talked, how many of how many)
+    """
     from .estimate import insider_chance
     knowers, hits = _people(db, rng, insider_chance(P.SCENARIOS[scenario], level))
     if hits:
@@ -143,11 +219,17 @@ def check_insiders(db, rng, level, scenario):
 
 
 def _rented(db):
+    """Rented cloud chips, and whether each has signed logging."""
     return db.execute("SELECT c.id, c.has_log_feature FROM chips c JOIN truth t ON t.chip_id = c.id WHERE t.role = 'cloud'").fetchall()
 
 
 def check_cloud_customers(db, rng, level):
-    """Field work by cloud providers: each rented chip's booking might be traced to the developer."""
+    """Cloud customer checks (not used in the current game; kept from an earlier version).
+
+    Pseudocode:
+        for each rented chip: with the step's chance, its booking is traced to the developer
+        return (caught if any are traced, explanation)
+    """
     rented = _rented(db)
     traced = sum(1 for _ in rented if rng.random() < P.KYC_PER_CHIP[level])
     if traced:
@@ -156,6 +238,13 @@ def check_cloud_customers(db, rng, level):
 
 
 def check_intelligence(db, rng, level):
+    """National intelligence (international only): suspicion from outside, not shareable proof.
+
+    Pseudocode:
+        count the chips at hidden sites, unregistered chips and rented chips
+        for each kind present: with a chance that grows with its share of the 5 chips, spies spot it
+        return (caught if anything was spotted, what was reported)
+    """
     count = lambda role: db.execute("SELECT COUNT(*) FROM truth WHERE role = ?", (role,)).fetchone()[0]
     hidden, unreg, rented = count("hidden") + count("relocate"), count("unreg"), count("cloud")
     found = []
@@ -171,7 +260,16 @@ def check_intelligence(db, rng, level):
 
 
 def run_all(db, rng, scenario, levels, works):
-    """Run every funded, working check. Returns {check_id: (fired, detail)}."""
+    """Run every funded check that survived development; return {check: (caught?, detail)}.
+
+    Pseudocode:
+        for each check in game order:
+            if its step > 0 and it works:
+                out[check] = that check's function(db, ...)
+        attested logs also check rented chips: with a chance, they show the workload was the developer's
+        intelligence runs only in the international game
+        return out
+    """
     L = lambda cid: int(levels.get(cid, 0)) if cid in works else 0
     out = {}
     if L("reg"):

@@ -11,6 +11,11 @@ from .world import write_chain, sha
 
 
 def _chips(db, role):
+    """All chips with a given true role, with their key and features.
+
+    Pseudocode:
+        return (id, key, has signed logging, has fingerprinting) for chips whose role matches
+    """
     return db.execute(
         "SELECT c.id, c.key, c.has_log_feature, c.has_snap_feature FROM chips c "
         "JOIN truth t ON t.chip_id = c.id WHERE t.role = ?",
@@ -19,8 +24,17 @@ def _chips(db, role):
 
 
 def _rewrite(db, rng, scenario, chip_id, key, has_log, new_entries):
-    """Rewrite a chip's log. Without the key, old signatures are left in place
-    (they no longer match). With a successful forgery, the log is re-signed."""
+    """Rewrite a chip's log, keeping stale seals unless the state manages to forge them.
+
+    Pseudocode:
+        forged = chip has signed logging AND random draw < the scenario's tampering chance
+        if forged, or the chip has no signed logging:
+            write the new log (re-sealed if forged)
+        else:
+            write the new log with a recomputed hash chain
+            put the old seals back on (the Developer cannot make new ones without the chip's key),
+            so the seals no longer match the entries
+    """
     forged = has_log and rng.random() < P.SCENARIOS[scenario]["tamper"]
     if forged or not has_log:
         write_chain(db, chip_id, key, signed=forged, entries=new_entries)
@@ -37,6 +51,17 @@ def _rewrite(db, rng, scenario, chip_id, key, has_log, new_entries):
 
 def apply(db, rng, scenario, layout):
     # Falsify or delete (and moved chips): claim the chip sat idle during the hidden training.
+    """Apply the Developer's tricks to what the regulator receives.
+
+    Pseudocode:
+        for each chip that tampers with its logs, or was moved to a secret site:
+            rewrite its log so the training weeks show zero compute (_rewrite)
+        for each chip that deletes entries: remove the training weeks and relink the chain
+        for each chip that withholds logs: delete its log and end marker
+        for each split chip with fingerprinting:
+            with the tampering chance, replace its fingerprint so it no longer points to Model-1
+        unregistered, hidden and rented chips have no records to change
+    """
     for chip_id, key, has_log, _ in _chips(db, "edit") + _chips(db, "relocate"):
         rows = db.execute("SELECT week, run_id FROM logs WHERE chip_id = ? ORDER BY seq", (chip_id,)).fetchall()
         _rewrite(db, rng, scenario, chip_id, key, has_log, [(w, r, 0.0) for w, r in rows])

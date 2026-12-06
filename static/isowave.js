@@ -12,6 +12,7 @@
   box.appendChild(probe);
 
   let W = 0, H = 0, dpr = 1, t = 0, last = performance.now(), hover = 0, hoverTarget = 0;
+  /* Match the canvas to its on-screen size and pixel density. */
   function size() {
     const r = cv.getBoundingClientRect();
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -22,8 +23,19 @@
   box.addEventListener('pointerenter', () => { hoverTarget = 1; });
   box.addEventListener('pointerleave', () => { hoverTarget = 0; });
 
+  /* Read a number from a CSS variable, or use a default. */
   const tok = (cs, name, d) => { const v = parseFloat(cs.getPropertyValue(name)); return Number.isFinite(v) ? v : d; };
 
+  /* Draw one frame of the wave beside the title.
+   *
+   * Pseudocode:
+   *   if the wave is switched off or the canvas has no size: stop
+   *   advance time (only while animation is allowed; faster while hovered)
+   *   read height, wavelength, grid density and opacity from CSS variables
+   *   draw a fading isometric floor grid
+   *   heights z(x) = a travelling sine wave, tapered to zero at both ends
+   *   draw the sheet: faint cross lines, faint lengthwise lines, bright edges and end caps
+   */
   function frame(now) {
     requestAnimationFrame(frame);
     if (root.dataset.herovis === 'off' || !W) return;

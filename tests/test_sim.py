@@ -13,6 +13,7 @@ from sim.world import build
 
 
 def lay(**kw):
+    """A full 6-trick plan from keyword counts, e.g. lay(split=5)."""
     return {t: kw.get(t, 0) for t in ALL_TRICK_IDS}
 
 
@@ -23,17 +24,20 @@ def rate(scenario, layout, levels, runs=400, seed=7, pick_variant=False):
 
 def test_developer_picks_the_log_variant_you_are_worse_at():
     # Only attestation: withholding leaves nothing to examine. Only the registry: doctored records look normal.
+    """The log trick uses whichever form (edit or withhold) the checks catch less often."""
     assert E.resolve("dom", {"edit": 5}, {"logs": 3})["withhold"] == 5
     assert E.resolve("dom", {"edit": 5}, {"reg": 3})["edit"] == 5
     assert rate("dom", lay(edit=5), {"logs": 3}, pick_variant=True)["any"] == 0.0
 
 
 def test_there_are_252_hiding_plans():
+    """There are 252 ways to place 5 chips on 6 tricks, each using exactly 5 chips."""
     assert len(E.all_layouts()) == 252
     assert all(sum(l.values()) == P.HIDDEN_CHIPS for l in E.all_layouts())
 
 
 def test_honest_logs_verify():
+    """In an honest world, every sealed log passes verification."""
     rng = random.Random(1)
     db = build(rng, "dom", lay(split=5), {"logs": 3, "reg": 3, "pow": 3, "snap": 3})
     results = run_all(db, rng, "dom", {"logs": 3, "reg": 3, "pow": 3}, ["logs", "reg", "pow"])
@@ -44,15 +48,18 @@ def test_honest_logs_verify():
 
 def test_signed_logs_catch_edits_domestically():
     # The company cannot re-sign edited entries, so every edit on a signed chip is caught.
+    """At home, attested logs catch every edited log."""
     assert rate("dom", lay(edit=1, split=4), {"logs": 3})["any"] == 1.0
 
 
 def test_state_can_sometimes_forge_seals():
+    """Internationally, a state sometimes forges seals, so attested logs catch edits less often."""
     r = rate("int", lay(edit=1, split=4), {"logs": 3}, runs=800)["any"]
     assert abs(r - (1 - P.SCENARIOS["int"]["tamper"])) < 0.07
 
 
 def test_falsified_entries_break_the_chip_seal():
+    """An edited log entry no longer matches the chip's seal."""
     rng = random.Random(3)
     db = build(rng, "dom", lay(edit=5), {"logs": 3})
     apply(db, rng, "dom", lay(edit=5))
@@ -61,31 +68,37 @@ def test_falsified_entries_break_the_chip_seal():
 
 
 def test_registry_catches_withheld_logs():
+    """Registry inspections catch chips that hand over no logs."""
     r = rate("dom", lay(withhold=5), {"reg": 3}, runs=600)["any"]
     assert abs(r - P.REGISTRY_CONFIRM[3]) < 0.04
 
 
 def test_snapshots_link_a_split_run():
+    """Proof of training links a split run back to the main run."""
     assert rate("dom", lay(split=1, hidden=4), {"snap": 3})["parts"][0]["check"] == "snap"
     assert rate("dom", lay(split=5), {"reg": 3})["any"] == 0.0
 
 
 def test_spot_checks_find_moved_chips():
+    """Spot checks find chips moved away from their registered site."""
     r = rate("dom", lay(relocate=5), {"reg": 3}, runs=600)["any"]
     assert abs(r - P.REGISTRY_FIND_MOVED[3]) < 0.05
     assert rate("dom", lay(relocate=5), {"reg": 1})["any"] == 0.0  # declarations alone never count chips
 
 
 def test_power_alarm_without_hidden_chips_on_site_is_not_a_catch():
+    """A power alarm with no hidden chips at the site does not count as a catch."""
     assert rate("dom", lay(hidden=5), {"pow": 1}, runs=600)["any"] == 0.0
 
 
 def test_spies_give_suspicion_not_proof():
+    """Intelligence adds to the overall chance but not to the chance backed by proof."""
     r = rate("int", lay(hidden=5), {"intel": 3}, runs=600)
     assert r["proven"] == 0.0 and r["any"] > 0.6
 
 
 def test_simulation_matches_closed_form_estimate():
+    """The Monte Carlo simulation agrees with the closed-form estimate."""
     rng = random.Random(11)
     for _ in range(8):
         layout = rng.choice(E.all_layouts())
@@ -98,6 +111,7 @@ def test_simulation_matches_closed_form_estimate():
 
 
 def test_adaptive_prover_picks_the_least_detectable_plan():
+    """The adaptive Developer's plan is the one least likely to be caught."""
     levels = {"reg": 2, "pow": 2, "ins": 1, "logs": 1}
     best = E.best_plan("dom", levels)
     best_p = E.detect("dom", best, levels)["any"]
@@ -105,6 +119,7 @@ def test_adaptive_prover_picks_the_least_detectable_plan():
 
 
 def test_coin_rules():
+    """Coins buy steps as expected, and over-budget, over-key and spies-at-home allocations are rejected."""
     assert E.level_of("logs", 4) == 0          # still developing
     assert E.level_of("logs", 5) == 1          # 3 to develop + 2 for step 1
     assert E.level_of("pow", 9) == 3           # capped at step 3
@@ -115,6 +130,7 @@ def test_coin_rules():
 
 
 def test_verifier_audit_rejects_rule_breaking_allocations():
+    """The Regulator's audit refuses allocations that break the rules."""
     with pytest.raises(ValueError):
         audit.verifier_audit("int", {"ins": 3, "pow": 3})
     with pytest.raises(ValueError):
@@ -122,6 +138,7 @@ def test_verifier_audit_rejects_rule_breaking_allocations():
 
 
 def test_api_round_trip():
+    """The pages load, old links redirect, and the API returns valid results (and 400 for a bad plan)."""
     c = app.test_client()
     assert c.get("/").status_code == 200
     assert c.get("/about").status_code == 200
@@ -137,6 +154,7 @@ def test_api_round_trip():
 
 
 def test_readiness_wording_matches_failure_chances():
+    """The readiness labels match the development failure chances."""
     from sim.content import READINESS
     for tier in ("near", "rd"):
         n = int(READINESS[tier]["fails"].split()[-1])
@@ -145,6 +163,7 @@ def test_readiness_wording_matches_failure_chances():
 
 
 def test_catch_map_matches_the_lessons():
+    """The map of which checks catch which tricks matches the game's lessons."""
     m = E.catch_map("dom")
     assert "snap" in m["split"]                      # only weight snapshots link split runs
     assert {"logs", "reg"} <= set(m["edit"])          # doctored records break seals; silence shows on the registry
@@ -155,6 +174,7 @@ def test_catch_map_matches_the_lessons():
 
 
 def test_tracker_rises_as_checks_are_funded():
+    """Every check at step 3 catches each trick at least as often as no checks, and nothing alone catches a split run."""
     from app import TRACKER
     T = TRACKER["dom"]
     none, full = T["table"]["0" * len(T["checks"])], T["table"]["3" * len(T["checks"])]

@@ -18,28 +18,50 @@ DECLARED, HIDDEN, CLOUD = 1, 2, 3
 
 
 def sha(text):
+    """SHA-256 fingerprint of a piece of text, as hex."""
     return hashlib.sha256(text.encode()).hexdigest()
 
 
 def entry_hash(chip_id, seq, week, run_id, flop, prev_hash):
+    """Fingerprint of one log entry, which includes the previous entry's fingerprint (this makes a hash chain).
+
+    Pseudocode:
+        return sha("chip|seq|week|run|flop|previous hash")
+    """
     return sha(f"{chip_id}|{seq}|{week}|{run_id}|{flop}|{prev_hash}")
 
 
 def sign(key, message):
-    """Stand-in for the chip's signature. Real chips would use public-key
-    signatures; HMAC with a per-chip key behaves the same way here: only
-    someone holding the key can produce a valid one."""
+    """Stand-in for the chip's signature: only someone holding the chip's key can produce a valid one.
+
+    Pseudocode:
+        return HMAC-SHA256(key, message)
+
+    Real chips would use public-key signatures; HMAC with a per-chip key behaves the same way here.
+    """
     return hmac.new(key.encode(), message.encode(), hashlib.sha256).hexdigest()
 
 
 def head_message(last_seq, last_hash):
+    """The text a chip seals to mark where its log ends (so deleted entries can be detected).
+
+    Pseudocode:
+        return "head|last sequence number|last hash"
+    """
     return f"head|{last_seq}|{last_hash}"
 
 
 def write_chain(db, chip_id, key, signed, entries):
-    """Write a hash-chained (and, if the chip can, signed) log for one chip.
+    """Write one chip's log as a hash chain, sealed by the chip if it has signed logging.
 
-    entries: list of (week, run_id, flop). Replaces any existing log.
+    Pseudocode:
+        delete the chip's old log and end marker
+        prev = "genesis"
+        for each (week, run, compute) entry, numbered seq = 0, 1, 2 ...:
+            h = entry_hash(chip, seq, week, run, compute, prev)
+            save the entry with h, and sign(key, h) if signed
+            prev = h
+        save the end marker (last seq, last hash), sealed if signed
     """
     db.execute("DELETE FROM logs WHERE chip_id = ?", (chip_id,))
     db.execute("DELETE FROM log_heads WHERE chip_id = ?", (chip_id,))
@@ -58,7 +80,23 @@ def write_chain(db, chip_id, key, signed, entries):
 
 
 def build(rng, scenario, layout, levels):
-    """Return an in-memory SQLite connection holding one honest world."""
+    """Build one honest simulated world in an in-memory SQLite database.
+
+    Pseudocode:
+        create the tables from schema.sql
+        add the declared site (metered if power metering is funded),
+            a hidden site if the plan uses one, and a cloud provider if the plan rents chips
+        roles = the legal chips, then one role per hidden chip according to the plan
+        for each chip:
+            decide if it is registered, where it sits, and (at random, by step) which features it has
+            give it a secret key; record its true role
+            if registered: add it to the registry at the declared site, and write its honest log
+        declare Model-1 (and a separate Model-2 if the plan splits the run)
+        record Model-1's training fingerprints; split chips' fingerprints point back to Model-1
+        if power metering is funded: record expected 1.0 and measured 1.0 + extra on-site load + noise
+        add one staff row per person who knows
+        return the database
+    """
     db = sqlite3.connect(":memory:")
     db.executescript(SCHEMA)
     L = lambda cid: int(levels.get(cid, 0))

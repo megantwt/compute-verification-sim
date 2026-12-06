@@ -5,6 +5,13 @@
   if (matchMedia('(hover: none)').matches) return;
   const root = document.documentElement;
   let x = -1000, y = -1000, queued = false;
+  /* Move the cursor glow to the pointer.
+   *
+   * Pseudocode:
+   *   if the cursor setting is off: stop
+   *   set --mx/--my on the page to the pointer position (the page-wide glow)
+   *   if cards should glow too: set --cx/--cy on each card to the pointer position inside it
+   */
   function paint() {
     queued = false;
     const mode = root.dataset.cursor || 'off';

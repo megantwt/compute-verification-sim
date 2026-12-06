@@ -5,14 +5,24 @@
 // b = Regulator colour, fa = faint, flow/pulse/blink/float/isoscan = animation.
 
 (() => {
+  /* Round a number to one decimal place (keeps the SVG short). */
   const r = n => Math.round(n * 10) / 10;
-  // Isometric projection centred on (cx, cy): x runs down-right, y runs up-right, z is height.
+  /* Make an isometric projection centred at (cx, cy) with scale s: (x, y, z) -> screen point. */
   const iso = (cx, cy, s = 1) => (x, y, z = 0) => [r(cx + (x - y) * 0.866 * s), r(cy + (x + y) * 0.5 * s - z * s)];
+  /* Turn a list of points into an SVG points string. */
   const pts = a => a.map(p => p.join(',')).join(' ');
+  /* SVG polygon through projected 3D points. */
   const poly = (P, a, cls = '', extra = '') => `<polygon class="${cls}" points="${pts(a.map(q => P(...q)))}" ${extra}/>`;
+  /* SVG line between two projected 3D points. */
   const line = (P, a, b, cls = '', extra = '') => { const p = P(...a), q = P(...b); return `<line class="${cls}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" ${extra}/>`; };
 
-  // Floor grid that fades out from the centre.
+  /* SVG floor grid that fades towards its edges (drawn under each illustration).
+   *
+   * Pseudocode:
+   *   for each grid line across and along the floor:
+   *       opacity = higher near the centre, fading to 0 at radius R
+   *       draw it if it is visible
+   */
   function floor(P, R = 60, step = 10) {
     let g = '';
     for (let k = -R; k <= R; k += step) {
@@ -27,19 +37,21 @@
     }
     return `<g class="floor">${g}</g>`;
   }
-  // Wire-frame box: visible top face and the two front faces.
+  /* SVG isometric box: left, right and top faces. */
   function box(P, x, y, z, w, d, h, cls = '', fill = '', extra = '') {
     let g = poly(P, [[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]], fill, extra);
     g += poly(P, [[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]], fill, extra);
     g += poly(P, [[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]], fill, extra);
     return `<g class="${cls}">${g}</g>`;
   }
-  // A chip: a thin slab with a die on top.
+  /* SVG chip: a flat box with a smaller die on top. */
   const chip = (P, x, y, cls = '', s = 9) => `<g class="${cls}">${box(P, x, y, 0, s, s, 1.6)}${poly(P, [[x + s * .28, y + s * .28, 1.6], [x + s * .72, y + s * .28, 1.6], [x + s * .72, y + s * .72, 1.6], [x + s * .28, y + s * .72, 1.6]])}</g>`;
+  /* Wrap SVG drawing code in the illustration container. */
   const svg = (w, h, body) => `<div class="illus" aria-hidden="true"><svg viewBox="0 0 ${w} ${h}">${body}</svg></div>`;
+  /* SVG text label at a point. */
   const text = (p, t, cls = '', anchor = 'start', style = '') => `<text class="${cls}" x="${p[0]}" y="${p[1]}" text-anchor="${anchor}"${style ? ` style="${style}"` : ''}>${t}</text>`;
 
-  // Ten chips feeding one model: "AI is trained on chips".
+  /* Illustration for "AI is trained on chips": a model fed by a grid of working chips. */
   function training() {
     const P = iso(110, 52, 1);
     let b = floor(P, 70);
@@ -54,7 +66,7 @@
     return svg(240, 104, b);
   }
 
-  // Ten chips in a row, a limit plane after five: "The rule".
+  /* Illustration for "Regulations": 5 allowed chips and the chips over the limit. */
   function rule() {
     const P = iso(118, 44, 1);
     let b = floor(P, 74);
@@ -65,7 +77,7 @@
     return svg(240, 104, b);
   }
 
-  // Nested layers of checks around a chip, stacked like terraces.
+  /* Illustration for "Verification methods": rings of checks around the chips (on-chip, off-chip, personnel, intelligence). */
   function layers() {
     const P = iso(90, 56, 1);
     let b = floor(P, 62);
@@ -81,7 +93,7 @@
     return svg(240, 104, b);
   }
 
-  // A declared data centre with an undeclared annex: the Developer.
+  /* Illustration for the Developer: chips, some outside the declared area. */
   function prover() {
     const P = iso(70, 60, 1);
     let b = floor(P, 58);
@@ -94,7 +106,7 @@
     return svg(160, 104, b);
   }
 
-  // A scanning plane sweeping along a row of chips: the Regulator.
+  /* Illustration for the Regulator: chips being checked. */
   function verifier() {
     const P = iso(66, 48, 1);
     let b = floor(P, 58);
@@ -103,7 +115,7 @@
     return svg(160, 104, b);
   }
 
-  // Two states with a treaty between them: international.
+  /* Illustration for the international briefing: two states and the treaty between them. */
   function treaty() {
     const P = iso(118, 58, 1);
     let b = floor(P, 74);
@@ -114,7 +126,7 @@
     return svg(240, 104, b);
   }
 
-  // Empty state: a chip waiting under an inspection frame.
+  /* Illustration shown before the Developer's first inspection. */
   function emptyInspection() {
     const P = iso(66, 50, 1.2);
     let b = floor(P, 40, 8) + chip(P, -5, -5, 'fa', 10);
@@ -122,7 +134,7 @@
     b += `<g class="b float">${poly(P, [[-12, -12, 16], [12, -12, 16], [12, 12, 16], [-12, 12, 16]], 'fill-b', 'fill-opacity="0.3"')}</g>`;
     return svg(130, 84, b);
   }
-  // Empty state: a checklist slab with ticks appearing.
+  /* Illustration shown before the Regulator's first audit. */
   function emptyAudit() {
     const P = iso(62, 46, 1.2);
     let b = floor(P, 40, 8) + box(P, -14, -18, 0, 28, 36, 2);
@@ -132,10 +144,14 @@
     }
     return svg(124, 84, b);
   }
-  // Kept so older calls still work: the loop drawing is no longer on the briefing.
-  const loop = () => '';
-
-  // Crop each drawing to its content (plus a margin of floor grid), so it fills its space.
+  /* Crop each illustration to its drawing plus a margin.
+   *
+   * Pseudocode:
+   *   for each illustration not yet fitted:
+   *       bounding box = union of every drawn element's box, ignoring the floor grid
+   *       viewBox = that box plus 14% padding
+   *       mark it as fitted
+   */
   function fit(root = document) {
     root.querySelectorAll('.illus svg:not([data-fit])').forEach(sv => {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -152,5 +168,5 @@
     });
   }
 
-  window.ILL = {training, rule, layers, prover, verifier, treaty, loop, emptyInspection, emptyAudit, fit};
+  window.ILL = {training, rule, layers, prover, verifier, treaty, emptyInspection, emptyAudit, fit};
 })();

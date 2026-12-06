@@ -1,5 +1,5 @@
 // Design panel: live sliders for every visual token, presets, snapshots and notes.
-// Only loaded when the site runs on this computer (see theme.py).
+// Only loaded when the app is started with CVS_TUNER=1 (see theme.py).
 // "Save to project" writes static/theme.json, which is what ships.
 (() => {
   const T = window.TUNER, SAVED = window.THEME, root = document.documentElement;
@@ -109,7 +109,9 @@
   GROUPS.forEach(([, items]) => items.forEach(([id]) => { if (id.startsWith('--')) BASE[id] = cs.getPropertyValue(id).trim(); }));
   themeTag.disabled = false;
 
+  /* Deep copy of a plain object. */
   const clone = o => JSON.parse(JSON.stringify(o));
+  /* The saved look (from static/theme.json) as the panel's working state. */
   const fromSaved = () => ({vars: {...SAVED.vars}, fonts: {...SAVED.fonts}, options: {...SAVED.options}});
   let saved = fromSaved();
   let snapshots = clone(SAVED.snapshots || {});
@@ -124,14 +126,24 @@
   if (!hadDraft) cur = clone(saved);
   let comparing = false;
 
+  /* Current value of a design variable (the draft's, or the default). */
   const val = id => cur.vars[id] ?? BASE[id];
+  /* Parse a number from a CSS value such as "14px". */
   const num = v => parseFloat(v);
   const loaded = new Set();
+  /* Load a Google font on demand when it is picked in the panel. */
   function loadFont(name) {
     const f = T.fonts[name]; if (!f || !f[1] || loaded.has(f[1])) return;
     loaded.add(f[1]); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = f[1]; document.head.appendChild(l);
   }
 
+  /* Apply a look to the page.
+   *
+   * Pseudocode:
+   *   write every design variable onto <html> as a CSS variable
+   *   set the font variables (loading the fonts if needed)
+   *   set each option (title animation, cursor glow, ...) as a data- attribute on <html>
+   */
   function apply(state) {
     Object.keys(BASE).forEach(id => {
       root.style.setProperty(id, state.vars[id] ?? BASE[id]);  // unset = the style.css default
@@ -143,17 +155,22 @@
     Object.keys(T.options).forEach(k => { root.dataset[k] = state.options[k] || T.options[k][0]; });
   }
 
+  /* True if the current look differs from the saved one. */
   const dirty = () => JSON.stringify(cur) !== JSON.stringify(saved);
+  /* Keep the current draft in the browser's storage, so a reload keeps unsaved changes. */
   function persist() {
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(cur)); } catch (e) { /* storage unavailable */ }
     const s = panel.querySelector('.tn-status');
     s.textContent = dirty() ? 'Unsaved changes' : 'Matches the saved design';
     s.classList.toggle('dirty', dirty());
   }
+  /* After any control changes: apply the look, keep the draft, update the controls. */
   function change() { comparing = false; apply(cur); persist(); syncInputs(); }
 
   // ---- Build the panel ----
+  /* Escape text for safe use in HTML. */
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  /* Build one panel control: a slider with a number box, or a drop-down for an option. */
   function control([id, label, min, max, step, unit, hint]) {
     if (id.startsWith('font:')) {
       const slot = id.slice(5);
@@ -199,6 +216,7 @@
   fab.setAttribute('aria-label', 'Open design panel');
   document.body.appendChild(fab);
 
+  /* Open or close the panel, and remember the choice. */
   function setOpen(o) { panel.classList.toggle('show', o); root.classList.toggle('tn-open', o); fab.classList.toggle('hide', o); try { localStorage.setItem(OPEN_KEY, o ? '1' : ''); } catch (e) { /* ignore */ } }
   fab.onclick = () => setOpen(true);
   panel.querySelector('.tn-close').onclick = () => setOpen(false);
@@ -207,6 +225,7 @@
   });
   panel.querySelectorAll('.tn-h').forEach(h => h.onclick = () => h.parentElement.classList.toggle('open'));
 
+  /* Make every control show the current value. */
   function syncInputs() {
     panel.querySelectorAll('[data-var]').forEach(r => { r.value = num(val(r.dataset.var)); });
     panel.querySelectorAll('[data-num]').forEach(r => { if (document.activeElement !== r) r.value = num(val(r.dataset.num)); });
@@ -219,6 +238,7 @@
     panel.querySelector('.tn-compare').classList.toggle('on', comparing);
   }
 
+  /* Set one design variable from a control. */
   const setVar = (id, v, unit) => { cur.vars[id] = v + (unit || ''); change(); };
   panel.addEventListener('input', e => {
     const t = e.target;
@@ -249,6 +269,7 @@
     const p = h.parentNode, n = h.cloneNode(true); p.replaceChild(n, h);
   };
   panel.querySelector('.tn-revert').onclick = () => { cur = clone(saved); change(); flash('Back to the saved design'); };
+  /* Everything the panel saves: the look, snapshots, the note and any extra data. */
   const payload = () => ({...cur, snapshots, note, ...(T.extra ? T.extra() : {})});
   panel.querySelector('.tn-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(JSON.stringify(payload(), null, 2)); flash('Copied. Paste it into the chat.'); }
@@ -262,6 +283,13 @@
     } catch (e) { flash(e.message || 'Saving failed.'); }
   };
 
+  /* Save the look to static/theme.json through the app (POST /__tuner/theme).
+   *
+   * Pseudocode:
+   *   send the look as JSON
+   *   if the reply is not ok: throw an error
+   *   return where it was saved
+   */
   async function saveToServer(data) {
     let d;
     try {
@@ -283,6 +311,7 @@
   };
 
   let ft;
+  /* Show a short message at the bottom of the screen for a few seconds. */
   function flash(msg, ms = 2600) {
     let f = document.querySelector('.tn-flash');
     if (!f) { f = document.createElement('div'); f.className = 'tn-flash'; document.body.appendChild(f); }

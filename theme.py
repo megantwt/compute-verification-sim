@@ -51,6 +51,14 @@ DEFAULT = {"vars": {}, "fonts": {"body": "Inter", "head": "Inter", "label": "Gei
 
 
 def load():
+    """Read the saved look from static/theme.json, filling gaps with the defaults.
+
+    Pseudocode:
+        data = static/theme.json (or {} if missing or broken)
+        out = a copy of DEFAULT
+        for each part (vars, fonts, options, ...): merge in the saved values
+        return out
+    """
     try:
         data = json.loads(THEME_FILE.read_text())
     except (OSError, ValueError):
@@ -65,11 +73,18 @@ def load():
 
 
 def tuner_enabled():
+    """Whether to show the design panel: only when the CVS_TUNER environment variable is set."""
     return bool(os.environ.get("CVS_TUNER"))
 
 
 def css_for(theme):
-    """The :root block that applies a theme."""
+    """Turn a theme into the CSS block that applies it on every page.
+
+    Pseudocode:
+        lines = "name: value;" for each safe --t- variable
+        for each font slot (body, headings, labels): add its font stack
+        return ":root { " + lines + " }"
+    """
     parts = [f"{k}: {v};" for k, v in theme["vars"].items() if k.startswith("--t-") and _safe(str(v))]
     for slot, prop in FONT_SLOTS.items():
         name = theme["fonts"].get(slot)
@@ -79,15 +94,18 @@ def css_for(theme):
 
 
 def font_links(theme):
+    """Google Fonts links for the fonts the theme uses (none for fonts already on the computer)."""
     names = {theme["fonts"].get(s) for s in FONT_SLOTS}
     return [GF + FONTS[n][1] for n in names if n in FONTS and FONTS[n][1]]
 
 
 def _safe(value):
+    """True if a value cannot break out of the CSS block (no { } ; < >)."""
     return all(ch not in value for ch in "{};<>")
 
 
 def context():
+    """Values every template receives: the theme, its CSS, font links and whether to show the design panel."""
     theme = load()
     return {"theme": theme, "theme_css": css_for(theme), "theme_fonts": font_links(theme),
             "tuner": tuner_enabled(),
@@ -100,7 +118,14 @@ bp = Blueprint("tuner", __name__)
 
 @bp.route("/__tuner/theme", methods=["POST"])
 def save_theme():
-    """Write the design panel's settings to static/theme.json (local only)."""
+    """Save the design panel's settings to static/theme.json (only when the panel is switched on).
+
+    Pseudocode:
+        if the panel is off: return 404
+        keep only known, safe variables, fonts and options from the posted JSON
+        write them to static/theme.json
+        return ok and the file path
+    """
     if not tuner_enabled():
         abort(404)
     data = request.get_json(silent=True) or {}
