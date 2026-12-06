@@ -1,21 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% for k, v in theme.options.items() %} data-{{ k }}="{{ v }}"{% endfor %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Compute Verification Simulator{% endblock %}</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% for href in theme_fonts %}<link rel="stylesheet" href="{{ href }}">
+  {% endfor %}<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style id="theme-css">{{ theme_css | safe }}</style>
 </head>
 <body>
   <div class="wrap">
     <header class="top">
-      <a class="brand" href="{{ url_for('game') }}"><i class="ti ti-radar-2" aria-hidden="true"></i> Compute verification · war room</a>
+      <a class="brand" href="{{ url_for('game') }}">
+        <svg class="mark" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M14 4l9.5 4.75L14 13.5 4.5 8.75z"/><path d="M4.5 8.75v2.5L14 16l9.5-4.75v-2.5M14 13.5V16"/><path d="M6.4 12.2v2.2M8.8 13.4v2.2M11.2 14.6v2.2M16.8 14.6v2.2M19.2 13.4v2.2M21.6 12.2v2.2" opacity=".7"/><ellipse cx="11.6" cy="8.4" rx=".75" ry=".55" fill="currentColor" stroke="none"/><ellipse cx="16.4" cy="8.4" rx=".75" ry=".55" fill="currentColor" stroke="none"/><path d="M12.7 9.9q1.3 .9 2.6 0"/><ellipse cx="9.9" cy="9.6" rx=".9" ry=".45" fill="#F0997B" stroke="none" opacity=".75"/><ellipse cx="18.1" cy="9.6" rx=".9" ry=".45" fill="#F0997B" stroke="none" opacity=".75"/><path d="M14 4V1.6" opacity=".7"/><circle cx="14" cy="1.3" r=".8" fill="#85B7EB" stroke="none"/></svg>
+        Compute verification <span class="mono" style="margin-left:2px">war room</span>
+      </a>
       <nav>
         <a href="{{ url_for('game') }}" class="{{ 'on' if request.endpoint == 'game' }}">Game</a>
-        <a href="{{ url_for('methods') }}" class="{{ 'on' if request.endpoint == 'methods' }}">Checks explained</a>
-        <a href="{{ url_for('limits') }}" class="{{ 'on' if request.endpoint == 'limits' }}">Limits and assumptions</a>
+        <a href="{{ url_for('about') }}" class="{{ 'on' if request.endpoint == 'about' }}">About</a>
       </nav>
     </header>
     {% block main %}{% endblock %}
@@ -25,6 +29,12 @@
       Numbers are illustrative, not empirical estimates.
     </footer>
   </div>
+  <script src="{{ url_for('static', filename='glow.js') }}"></script>
   {% block scripts %}{% endblock %}
+  {% if tuner %}
+  <script>window.TUNER = {{ tuner_config | tojson }}; window.THEME = {{ theme | tojson }};</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='tuner.css') }}">
+  <script src="{{ url_for('static', filename='tuner.js') }}"></script>
+  {% endif %}
 </body>
 </html>

@@ -80,3 +80,14 @@ Nothing needs to persist between visits, because every simulated world lives in 
 
 <!-- Megan: edit this to match CS50's citation policy and what you did yourself. -->
 This project was developed with substantial help from Claude (Anthropic). I set the research framing, audience and design through several rounds of playable prototypes, and Claude wrote much of the code to that design. All player-facing content and parameters were reviewed and edited by me.
+
+## Tuning the design
+
+Every visual value (colours, corners, spacing, fonts, texture, illustrations, animation) is a design token in `static/style.css`. When you run the site on your own computer, a **Design** button appears in the bottom-right corner (or press Cmd + .). It opens a panel of sliders that change the page live.
+
+- **Starting points** load a whole look at once. Tweak from there.
+- **Snapshots** keep versions to compare, and **Before / after** flips between your changes and the saved design.
+- **Notes for Claude** is a place to write what you like and what feels off.
+- **Save to project** writes everything to `static/theme.json`. That file is what ships: the server applies it on every page. Commit it so it is shared.
+
+The panel only appears on `localhost`, so visitors to the deployed site never see it. Set the `CVS_TUNER` environment variable to show it elsewhere.

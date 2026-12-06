@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+{% block title %}About · Compute Verification Simulator{% endblock %}
+{% block main %}
+<div class="about">
+<h1 class="t-title">About this game</h1>
+
+<section class="pnl">
+  <h2 class="t-title">What it is for</h2>
+  <p>Countries are starting to set rules on how much computing power can go into training an AI model without being reported. A rule is only as good as the ability to check it. This game asks a narrow question: <b>with the verification methods we have today, could a regulator actually catch a developer that hides some of its training?</b> And what would further investment in research change?</p>
+  <p>It leaves out whether such rules are politically achievable or whether countries could agree on them. It only tests whether the tools exist to detect evasion.</p>
+  <p>You play both sides. As the <b>Developer</b>, you hide part of a training run. As the <b>Regulator</b>, you build a set of checks with a limited budget, first at home and then between two countries, where the developer is a rival state and every check has to be agreed.</p>
+</section>
+
+<section class="pnl">
+  <h2 class="t-title">What it draws on</h2>
+  <ul class="src">
+    <li><b>Baker, Kulp, Marks, Brundage and Heim, <a href="https://arxiv.org/abs/2507.15916">Verifying International Agreements on AI</a> (RAND, 2025).</b> The overall framing: the layers of verification (on-chip, off-chip, personnel, intelligence), what verification has to establish, and which methods are ready today, such as whistleblower programmes and staff interviews.</li>
+    <li><b>Ansari, <a href="https://arxiv.org/abs/2604.04712">Hardware-Level Governance of AI Compute</a> (2026).</b> How ready each method is: currently deployable, near-term, or still needing research. This sets which checks are labelled "today", "nearer-term" or "longer-term" in the game.</li>
+    <li><b>Shavit, <a href="https://arxiv.org/abs/2303.11341">What does it take to catch a Chinchilla?</a> (2023).</b> The idea behind proof of training: chips fingerprint a model as it trains, so a verifier can confirm how it was made.</li>
+  </ul>
+</section>
+
+<section class="pnl">
+  <h2 class="t-title">Assumptions built into the game</h2>
+  <p class="dim">The game simplifies a lot. These are the assumptions that shape its results.</p>
+  <dl class="asm">
+    <dt>The numbers are illustrative</dt>
+    <dd>The game uses 10 chips and a rule that caps an unreported run at 5. Each chip stands for thousands of real ones, and "5 chips" stands for whatever compute threshold a rule sets. Detection is shown in five bands, from very unlikely to very likely, because the underlying chances are informed judgements, not measurements.</dd>
+
+    <dt>A chip is a share of the hidden training</dt>
+    <dd>On the Developer page, 5 chips means all of the hidden work. How strongly each check catches each trick comes from a fixed table based on the sources above. Only power meters, insiders and national intelligence get stronger when more is hidden; a broken seal on a log is a broken seal whatever its size.</dd>
+
+    <dt>Hidden work is easy to see on a power meter</dt>
+    <dd>Because each chip stands for thousands, a few chips' worth of hidden training means many megawatts of extra electricity at a site, which meters can notice.</dd>
+
+    <dt>Research may not pay off</dt>
+    <dd>Methods that are not ready today cost extra coins to develop, and may fail: nearer-term methods fail 1 time in 6, longer-term methods 1 time in 3. This simplifies Ansari's four-point readiness scale.</dd>
+
+    <dt>The Developer sees everything</dt>
+    <dd>The Developer sees the Regulator's whole setup, including which research worked, and picks the hiding plan least likely to be caught. This is a deliberate worst case; treaty checks are usually written into the agreement, so the other side does know what exists.</dd>
+
+    <dt>A state is harder to check than a company</dt>
+    <dd>Between countries, the developer can tamper with its own chips' seals and its own power meters, so some fakes get through. Its staff are less likely to report. It keeps its own chip registry, which the Regulator cross-checks against chipmakers' shipment records.</dd>
+
+    <dt>Access is fixed, not negotiated</dt>
+    <dd>The international Regulator gets a set number of permission keys, standing for what a treaty allows inside the other country. In reality this is negotiated, and usually mutual: more access to them means more access to you.</dd>
+
+    <dt>Intelligence is suspicion, not proof</dt>
+    <dd>National intelligence needs no permission, but its findings cannot be shown without exposing sources, so they count as grounds for suspicion rather than evidence.</dd>
+  </dl>
+</section>
+
+<section class="pnl">
+  <h2 class="t-title">What it leaves out</h2>
+  <ul class="out">
+    <li><b>How compute is counted.</b> A rule can be fully verified and still gamed if the counting method leaves room for choice, for example in mixture-of-experts models.</li>
+    <li><b>Testing what a model can do.</b> The game covers whether training was declared honestly and whether anything was hidden, not capability evaluations of the model itself.</li>
+    <li><b>Other ways to evade.</b> Distilling a model into a fresh one, smuggling chips, a state making its own chips, and many small runs that each stay under the line.</li>
+    <li><b>Other methods.</b> Chip location tracking, know-your-customer rules for cloud providers, and remote licensing that lets a regulator switch chips off, to keep the game to a manageable set of checks.</li>
+    <li><b>Who verifies.</b> The international game has one state check another directly. Many proposals instead imagine an international agency.</li>
+  </ul>
+</section>
+</div>
+{% endblock %}

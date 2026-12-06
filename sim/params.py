@@ -46,13 +46,44 @@ TAP_UNREG_FACTOR = 0.5                     # unregistered chips are often on sep
 POWER_NOISE = [0, 0.10, 0.06, 0.04]        # meter noise (share of site load)
 POWER_PER_CHIP = 0.10                      # each hidden chip adds this share of site load
 POWER_ALARM_SIGMAS = 2.0                   # alarm when excess > this many noise units
-INTERVIEW_MULT = [0, 1.0, 1.8, 2.5]
+INTERVIEW_MULT = [0, 1.0, 1.8, 2.5]          # insider reporting: interview part, by step
 SPY_HIDDEN_CAP = [0, 0.45, 0.65, 0.80]     # chance of spotting a 5-chip hidden facility
 SPY_HIDDEN_EXP = 1.5                       # bigger facilities are disproportionately visible
 SPY_UNREG_CAP = [0, 0.15, 0.25, 0.35]      # chance of spotting 5 unregistered chips
+SPY_CLOUD_CAP = [0, 0.10, 0.20, 0.30]      # chance of spotting 5 chips rented through front companies
+KYC_PER_CHIP = [0, 0.15, 0.30, 0.45]       # chance customer checks flag each rented chip (bigger rentals draw attention)
+CLOUD_ATTEST_FACTOR = 0.5                  # attestation ties a rented chip's workload to its real owner this often
 
 # Development failure chance by readiness tier (Ansari 2026's scale)
 DEV_FAIL = {"near": 1 / 6, "rd": 1 / 3}
 
 # Checks in place before the Verifier invests (the Prover's turn)
-BASELINE = {"dom": {"reg": 1, "wb": 1}, "int": {"reg": 1, "wb": 1, "intel": 1}}
+# Every method rated deployable today, at its first step.
+BASELINE = {"dom": {"reg": 1, "pow": 1, "ins": 1}, "int": {"reg": 1, "pow": 1, "ins": 1, "intel": 1}}
+
+
+# ---- Catch strength (replaces per-chip compounding) ----
+# A chip on the Developer page is a share of the hidden training: 5 chips = all of it.
+# Each check has a plain catch strength against each hiding technique at steps 1-3.
+# Size only matters for power meters, insiders and intelligence (more hidden work is easier to notice).
+CATCH = {
+    "reg":  {"withhold": [.35, .75, .95], "relocate": [0, .50, .90]},           # silent chips / missing chips stand out (declarations alone never count chips)
+    "logs": {"edit": [.33, .66, 1.0], "relocate": [.33, .66, 1.0],      # on every chip, any edit breaks a seal            # doctored or fake-idle logs break the seal
+             "cloud": [.15, .30, .45]},                                       # attestation on a provider's chips names the owner
+    "snap": {"split": [.33, .66, .95]},                                       # fingerprints link the "separate" runs
+    "pow":  {"site": [.75, .90, .97]},                                        # extra power at the registered site
+    "intel": {"hidden": [.30, .50, .70], "relocate": [.30, .50, .70], "unreg": [.15, .25, .35], "cloud": [.10, .20, .30]},
+}
+POWER_FULL_AT = [0, 3, 2, 1]        # power meters reach full strength once this many chips' worth of extra work is on site
+SEALED = ("logs", "snap")           # (kept for reference; see TAMPERED)
+
+# Between countries (scenario "int"), some checks change:
+#  - the registry is the state's own list: step 1 cross-checks it against chipmakers' shipment records, which shows a
+#    count mismatch for unregistered chips (bigger stockpiles show more); steps 2-3 are treaty inspections, weaker
+#    than at home because the state prepares for visits.
+#  - power meters belong to the state, so readings can be faked (scaled by the scenario's "tamper").
+CATCH_INT = {
+    "reg": {"withhold": [0, .55, .85], "relocate": [0, .35, .75], "unreg": [.6, .6, .6], "hidden": [.6, .6, .6]},
+}
+SHIPMENT_SIZED = ("unreg", "hidden")   # a count mismatch grows with the number of hidden chips
+TAMPERED = ("logs", "snap", "pow")     # a state can attack its own seals and meters
