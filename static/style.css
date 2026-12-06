@@ -278,6 +278,9 @@ html[data-motion="off"] *, html[data-motion="off"] *::before { animation: none !
 .sec-h:first-child { margin-top: 0; }
 .sec-h.big { margin-top: clamp(48px, calc(var(--t-gap) * 2), 64px); }
 .sec-h.big h2 { margin: 0; font-family: var(--t-font-head); font-weight: var(--t-sec-w); font-size: calc(var(--t-fs) * var(--t-sec-size)); letter-spacing: -0.015em; color: var(--txt); }
+.sec-h.sub { margin-top: calc(var(--t-gap) * 2.4); }
+.sec-h.sub h3 { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 400; font-size: var(--fs-small) !important; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.sec-h.sub::after { opacity: .5; }
 .sec-h .back { order: 3; border: 0; color: var(--dim); font-size: calc(var(--t-fs) * .86); padding: 2px 4px; }
 .sec-h .back:hover { color: var(--txt); }
 .sec-h::after { content: ''; flex: 1; height: var(--t-border); background: var(--line); }
@@ -605,3 +608,18 @@ canvas.dcz { cursor: pointer; }
 .sc-int .mod-n, .sc-int .tnum.chk { background: color-mix(in oklab, var(--vio) 22%, transparent); color: var(--vio); }
 
 .brief-ill { margin-top: 6px; align-items: center; } .brief-ill svg { flex: none; }
+
+.cl-h { font-weight: 500; color: var(--txt); margin: 18px 0 6px; }
+.cl { margin: 0; padding-left: 22px; }
+.cl li { padding: 6px 0; }
+.cl li > span:first-child { display: block; }
+.cl li b { font-weight: 500; }
+.cl li .row-b { display: inline-flex; margin-top: 4px; }
+.cl-ex p { margin: 0 0 8px; }
+.li-note { display: block; margin: 6px 0 0 14px; padding-left: 10px; border-left: 1px solid var(--line); font-style: italic; font-size: var(--fs-small) !important; color: var(--dim); }
+.cm td .b5 { justify-content: center; }
+.cm-w { font-size: var(--fs-small) !important; color: var(--dim); margin-top: 3px; }
+.seg button.dsc-dom.on { background: color-mix(in oklab, var(--blu) 22%, transparent) !important; color: var(--blu) !important; border-color: var(--blu) !important; }
+.seg button.dsc-int.on { background: color-mix(in oklab, var(--vio) 22%, transparent) !important; color: var(--vio) !important; border-color: var(--vio) !important; }
+.seg button.dsc-dom:not(.on):hover { color: var(--blu); }
+.seg button.dsc-int:not(.on):hover { color: var(--vio); }

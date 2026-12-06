@@ -305,8 +305,10 @@ function mountDCZoom(root, opts = {}) {
       const step = 41230 + Math.floor(now / 250);
       // Logs: definition first, then an example clearly marked as one
       if (BRIEF && stop === 3 && !from) {
-        const g = GPU[CH], [cx, cy] = toScreen(iso(g.x + g.w / 2, g.y + g.d / 2, TZ + .05)), bw = Math.min(290, W * .42);
-        const h1 = note(14, 14, bw, 'Run', 'A job the chip is computing. Runs come in different kinds: training a new model, fine-tuning one, or serving users. Compute verification cares about training runs: the huge runs, on thousands of chips for weeks, that create a new AI model.', C.hud);
+        const g = GPU[CH], [cx, cy] = toScreen(iso(g.x + g.w / 2, g.y + g.d / 2, TZ + .05)), bw = Math.min(330, W * .46);
+        const h1 = card(14, 14, bw, [['Run', C.hud], ...wrap('A task the chip is working on. Runs come in a few kinds:', bw - 20).map(l => [l, C.txt]),
+          ['  •  training a new model  ← our focus', C.hud], ['  •  fine-tuning an existing model', C.txt], ['  •  serving users (answering requests)', C.txt],
+          ...wrap('Training runs are the big ones: thousands of chips, for weeks.', bw - 20).map(l => [l, C.exp])], C.hud);
         const entries = [0, 1, 2].map(i => { const t = new Date(Date.UTC(2026, 0, 1, 14, 2, 0) + (Math.floor(now / 900) - i) * 900);
           return [`${t.toISOString().slice(11, 19)} · step ${(step - i * 3).toLocaleString()}`, i ? C.txt : C.hud]; });
         const logRows = [['Log', C.hud], ...wrap('The chip\'s record of which run it worked on, and when.', bw - 20).map(l => [l, C.txt]), ['Example entries', '#7d7b74'], ...entries];
@@ -367,27 +369,27 @@ function mountDCZoom(root, opts = {}) {
     if (id === 'reg') {
       if (on) { MOVED.forEach(([rr, c]) => { const [x, y] = rackAt(rr, c); const [sx, sy] = toScreen(iso(x + RW / 2, y + RD / 2, RH)); tag(sx, sy - 6, 'missing', C.hide); });
         rightCard([['Inspection', C.hud], ['Registry lists', C.txt, '600 chips'], ['Counted on site', C.txt, '570 chips'], ['→ 30 chips missing', C.hide]], C.hud, 270); }
-      status('Three racks of registered chips were quietly moved out. Nobody compares the registry with what is on the floor, so the gaps go unnoticed.',
+      status('Three racks of registered chips were quietly moved out. Since nobody compares the registry with what is on the floor, the gaps go unnoticed.',
         'Inspectors count what is on the floor and compare it with the registry. The missing chips stand out. (Chips that were never registered would not.)');
     }
     if (id === 'pow') {
       if (on) { const [mx, my] = toScreen(iso(-4.4, -5.4, 1)); tag(mx, my - 4, 'meter', C.hud);
         rightCard([['Power meter', C.hud], ['Declared work needs', C.txt, '~40 MW'], ['Meter reads', C.txt, '52 MW'], ['→ 12 MW unexplained', C.hide]], C.hud, 270); }
-      status('Nobody measures how much electricity the site uses. Extra chips running here, registered or not, go unseen.',
+      status('Since nobody measures how much electricity the site uses, extra chips running here, registered or not, go unseen.',
         'A meter on the site\'s power supply. Extra chips draw extra electricity, so hidden work at this site shows up. It cannot see sites nobody knows about.');
     }
     if (id === 'logs') {
       card(W - 284, 14, 270, [[on ? 'Logs, each sealed by its chip' : 'Logs handed to the regulator', C.hud],
         ...GPU.map((g, n) => { const hit = n === HI; return [`chip ${String(n + 1).padEnd(2)} · ${hit ? 'idle' : 'training'}`, hit && on ? C.hide : C.txt, on ? (hit ? '✗ seal broken' : '✓ sealed') : '', hit ? C.hide : C.hud]; })], C.hud, 160);
       if (on) { const [x, y] = chipXY(GPU[HI]); tag(x, y - 8, 'edited log', C.hide); }
-      status('Chip 7\'s log has been edited to say "idle". The logs look normal, and there is no way to tell.',
+      status('Chip 7\'s log has been edited to say "idle". Since the logs look normal, there is no way to tell.',
         'Each chip seals its own log entries with a key only it holds. The edited entry no longer matches its seal, so the change is exposed, without revealing anything about the model.');
     }
     if (id === 'snap') {
       [0, 1].forEach(j => outline(GPU.filter(g => g.j === j), toScreen, on ? C.hide : C.hud, `declared run ${j + 1} · 5 chips`, true));
       if (on) rightCard([['Training fingerprints', C.hud], ['Run 1 stops at', C.txt, '#417'], ['Run 2 starts from', C.txt, '#417'], ['→ one run, not two', C.hide]], C.hud, 270);
       status('The developer declares two separate runs of 5 chips. Each is at the limit, and nothing shows they are one.',
-        'Chips record fingerprints of the model as it trains. Run 2 picks up exactly where run 1 stopped, so they are really one 10-chip run, shown without revealing the model.');
+        'Chips record which model they are training. This allows the regulator to join disjointed runs.');
     }
     if (id === 'intel') {
       const [hx, hy] = toScreen(iso(34, 10.3, 2)), sx = Math.min(W - 60, hx + 120), sy = 150;

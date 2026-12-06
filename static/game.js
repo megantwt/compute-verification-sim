@@ -165,14 +165,77 @@ function brief(colour, label, title, text, mods, goal, ill) {
 function readiness(m) { if (m.ready !== 'today') return ''; const r = C.readiness[m.ready]; return `<span class="rd r-${m.ready}" title="${esc(m.ready_note)}"><i></i>${r.label}</span>`; }
 
 // The step-by-step probability, from the closed-form calculation, checked against the simulation.
-function outcome(res) {
+function outcome(res, who) {
+  if (who === 'p') return caughtList(res);
+  return catchList(res);
   const s = S(), e = res.estimate, intl = st.sc === 'int';
   let h = `<div class="score"><div>${gauge(e.any)}</div><div><div class="mono dim">Your chance of catching ${s.prover}</div><div class="score-w" style="color:${BAND_COL[bandOf(e.any)]}">${bandWord(e.any)}</div>
     ${intl && e.proven < e.any - .01 ? `<div class="dim small">With proof you can show: ${bandWord(e.proven, '').toLowerCase()}. The rest is suspicion from spies, whose evidence can't be shared.</div>` : ''}</div></div>`;
   h += `<div class="mono" style="margin:12px 0 4px">Which checks could catch this plan</div>`;
   if (!e.parts.length) h += `<div class="row"><span>None of the checks in place can see this plan at all.</span>${bar5(0, 1)}</div>`;
   e.parts.forEach(x => { h += `<div class="row"><span>${esc(x.label)}${x.suspicion ? ' <span class="dim">(suspicion only)</span>' : ''}</span><span class="row-b">${bar5(x.p, 1)}<span class="dim small">${BANDS[bandOf(x.p)]}</span></span></div>`; });
-  h += `<div class="dim small" style="margin-top:6px">Each check gets its own chance; together they add up to the overall chance above. Checked against ${res.runs} simulated audits.</div>`;
+  return h;
+}
+
+// Regulator's view, mirroring the Developer's: ways you could catch them, most likely first, then why.
+const CAUGHT_V = {reg: 'Registry inspections find missing or silent chips', pow: 'Power meters see extra electricity at a declared site',
+  ins: 'An insider reports it or slips up in an interview', logs: 'Attested chip logs show the altered records', snap: 'Proof of training links the "separate" runs', intel: 'Intelligence services spot the hidden site'};
+function catchList(res) {
+  const e = res.estimate, lay = res.layout || {}, s = S(), intl = st.sc === 'int';
+  const used = C.tricks.filter(t => lay[t.id] || (t.id === 'edit' && lay.withhold)).map(t => t.id);
+  const joinAnd = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  let h = `<div class="score"><div>${gauge(e.any)}</div><div><div class="mono dim">Chance of catching ${s.prover}</div><div class="score-w" style="color:${BAND_COL[bandOf(e.any)]}">${bandWord(e.any)}</div></div></div>`;
+  h += `<div class="cl-h">Ways the evasion could be caught <span class="dim">(most likely first)</span></div><ul class="cl">`;
+  if (!e.parts.length) h += `<li><span class="small dim">None. No funded check can detect this plan.</span></li>`;
+  e.parts.forEach(x => { const ex = (x.check === 'ins' ? used : (x.exposes || [])).map(t => EXPOSES[t]).filter(Boolean);
+    h += `<li><span class="small dim">${CAUGHT_V[x.check] || esc(x.label)}${ex.length ? `: this exposes that ${joinAnd(ex)}` : ''}${x.suspicion ? ' (suspicion only, since the evidence cannot be shown)' : ''}.</span><span class="row-b">${bar5(x.p, 1)}<span class="dim small">${BANDS[bandOf(x.p)]}</span></span></li>`; });
+  h += `</ul>`;
+  const level = ['very low', 'low', 'medium', 'high', 'very high'][bandOf(e.any)];
+  const [top, next] = e.parts, unseen = (e.unseen || []).map(t => EXPOSES[t]);
+  const REASON = {ins: p => p >= .35 ? 'the plan needs many staff, and any one of them could leak it'
+      : next ? 'an insider could leak the evasion' : 'the only real chance is an insider leaking the evasion, and few people know about it',
+    pow: () => 'some of the hidden chips run at a declared site, where the power meter shows the extra electricity',
+    reg: () => 'inspections against the registry would show that some chips were unrecorded',
+    logs: () => 'attested chip logs expose the altered records',
+    snap: () => 'proof of training links the runs declared as separate',
+    intel: () => 'intelligence could spot the hidden site, though only as suspicion'};
+  const WHO = {ins: 'Insiders who know of the evasion', pow: 'Power meters at the declared site', reg: 'Registry inspections', logs: 'Attested chip logs', snap: 'Proof of training', intel: 'Intelligence services'};
+  let ex = `<p>${s.Prover} tried every plan and chose the one the checks are weakest against. `;
+  ex += !top ? `The chance of catching the evasion is very low because none of the verification methods in place can detect this plan.`
+    : `The chance of catching the evasion is ${level} because ${(REASON[top.check] || (() => esc(top.label).toLowerCase()))(top.p)}.${next ? ` ${WHO[next.check] || 'Other checks'} also ${next.check === 'snap' ? 'adds' : 'add'} a smaller chance of catching the evasion.` : ''}`;
+  ex += `${unseen.length ? ` None of the verification methods in place will detect that ${joinAnd(unseen)}.` : ''}</p>`;
+  if (intl && e.proven < e.any - .01) ex += `<p>With evidence that can be shown: ${bandWord(e.proven, '').toLowerCase()}. Intelligence adds suspicion and can point to more evidence, but what it finds can't be shared without exposing its sources.</p>`;
+  h += `<div class="cl-h">Explanation</div><div class="cl-ex small dim">${ex}</div>`;
+  return h;
+}
+
+// Developer's view: the ways this plan could still get caught, most likely first, then an explanation.
+const CAUGHT_BY = {reg: 'Registry inspections find missing or silent chips', pow: 'Power meters see extra electricity at a declared site',
+  ins: 'An insider reports it or slips up in an interview', logs: 'Attested chip logs show altered records', snap: 'Proof of training links the "separate" runs', intel: 'Spies spot the hidden chips'};
+const EXPOSES = {split: 'the run was split', edit: 'the logs were tampered with', unreg: 'some chips were never registered',
+  relocate: 'chips were moved to a secret site', hidden: 'there is a hidden data centre', cloud: 'compute was rented through front companies'};
+function caughtList(res) {
+  const e = res.estimate, lay = res.layout || {};
+  const used = C.tricks.filter(t => lay[t.id] || (t.id === 'edit' && lay.withhold)).map(t => t.id);
+  const joinAnd = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  let h = `<div class="score"><div>${gauge(e.any)}</div><div><div class="mono dim">Chance of being caught</div><div class="score-w" style="color:${BAND_COL[bandOf(e.any)]}">${bandWord(e.any, 'to be caught')}</div></div></div>`;
+  h += `<div class="cl-h">Ways the evasion could be caught <span class="dim">(most likely first)</span></div><ul class="cl">`;
+  if (!e.parts.length) h += `<li><span>None. No check in place today can see this plan.</span></li>`;
+  e.parts.forEach(x => { const ex = (x.check === 'ins' ? used : (x.exposes || [])).map(t => EXPOSES[t]).filter(Boolean);
+    h += `<li><span class="small dim">${CAUGHT_BY[x.check] || esc(x.label)}${ex.length ? `: this exposes that ${joinAnd(ex)}` : ''}${x.suspicion ? ' <span class="dim">(suspicion only)</span>' : ''}.</span><span class="row-b">${bar5(x.p, 1)}<span class="dim small">${BANDS[bandOf(x.p)]}</span></span></li>`; });
+  h += `</ul>`;
+  // Why the overall chance lands where it does: the biggest risk, any smaller one, and what nothing can see.
+  const level = ['very low', 'low', 'medium', 'high', 'very high'][bandOf(e.any)];
+  const [top, next] = e.parts, unseen = (e.unseen || []).map(t => EXPOSES[t]);
+  const REASON = {ins: p => p >= .35 ? 'the plan needs many staff, and any one of them could leak it'
+      : next ? 'an insider could leak the evasion' : 'the only real risk is an insider leaking the evasion, and few people know about it',
+    pow: () => 'some of the hidden chips run at the declared site, where the regulator can check the power meter and see the extra electricity',
+    reg: () => 'inspections against the registry would show that some chips were unrecorded'};
+  const WHO = {ins: 'Insiders who know of the evasion', pow: 'Power meters at the declared site', reg: 'Registry inspections'};
+  let ex = !top ? `<p>The risk of being caught is very low because no check in place today can detect this plan.</p>`
+    : `<p>The risk of being caught is ${level} because ${(REASON[top.check] || (() => esc(top.label).toLowerCase()))(top.p)}.${next ? ` ${WHO[next.check] || 'Other checks'} also add a smaller risk.` : ''}${unseen.length ? ` No verification method available today can detect that ${joinAnd(unseen)}.` : ''}</p>`;
+  if ((e.unseen || []).includes('split')) ex += `<p>Crucially, every log remains genuine, and no check in place asks whether two declared runs belong to a larger combined one. This is the gap a new verification method, Proof of Training, is meant to close. Proof of training records fingerprints of the model as it trains, allowing inspectors to match runs together.</p>`;
+  if (ex) h += `<div class="cl-h">Explanation</div><div class="cl-ex small dim">${ex}</div>`;
   return h;
 }
 
@@ -207,7 +270,7 @@ function trackerView() {
   let h = `<div class="mono" style="margin-bottom:2px">Your overall chance of catching them</div>
     <div class="trk-g">${gauge(low, 150)}<div class="score-w" style="color:${BAND_COL[bandOf(low)]}">${bandWord(low)}</div></div>
     <div class="dim small" style="margin-bottom:10px">The Developer will use your weakest spot, so this follows the lowest row below.${anyRD ? ' Assumes your R&amp;D works.' : ''}</div>
-    <div class="mono" style="margin-bottom:6px">By hiding technique</div>`;
+    <div class="mono" style="margin-bottom:6px">By trick</div>`;
   C.tricks.forEach((t, i) => {
     h += `<div class="trk ${v[i] === low && low < .65 ? 'weak' : ''}"><span class="trk-n"><span class="tnum">${i + 1}</span>${t.short}</span>${bar5(v[i], 1)}</div>`;
   });
@@ -225,7 +288,7 @@ function coach(v) {
     }[t.id];
     tips.push(special || (help.length ? `<b>${t.short}</b>: ${BANDS[bandOf(p / 100)].toLowerCase()} to catch. ${help.map(m => `<b>${m.name.toLowerCase()}</b>`).join(' or ')} would help.` : `<b>${t.short}</b>: ${BANDS[bandOf(p / 100)].toLowerCase()} to catch, and none of your remaining checks can do better. More coins on what you have is the only option.`));
   });
-  if (!tips.length) tips.push(v.some(p => p < 70) ? 'No big gaps left. Run the audit to see what the Developer tries.' : 'Every technique is well covered. Run the audit.');
+  if (!tips.length) tips.push(v.some(p => p < 70) ? 'No big gaps left. Run the audit to see what the Developer tries.' : 'Every trick is well covered. Run the audit.');
   return `<div class="coach"><div class="mono" style="color:var(--blu)">Adviser</div>${tips.map(x => `<div class="small" style="margin-top:6px">${x}</div>`).join('')}</div>`;
 }
 
@@ -445,11 +508,14 @@ function render() {
             <div class="dcz-bar"><button class="dcz-b" id="dcz-bk" aria-label="Back">← Back</button><div class="dcz-dots" id="dcz-dots"><span></span><span></span><span></span><span></span></div><button class="dcz-b" id="dcz-nx">Next →</button><span class="mono dim" id="dcz-lv"></span></div>
             <div class="dcz-cap"><div class="t-title" id="dcz-tt"></div><div class="dim small" id="dcz-df"></div></div></div>
 </div>
+      </div>
+      <div class="sec-h big"><h2>The Game</h2></div>
+      <div class="bento">
         <div class="pnl span2">${I.training()}<div class="t-title">AI is trained on chips</div><div class="dim small">A training run, the job that builds a frontier AI model, uses huge numbers of specialised chips for months. In this game, each chip stands for thousands of real ones.</div></div>
         <div class="pnl span2">${I.rule()}<div class="t-title">The rule</div><div class="dim small">${s.rule}</div></div>
         <div class="pnl span2">${I.layers()}<div class="t-title">Verification</div><div class="dim small">Nobody can simply look inside a data centre and count. Verification means checks that let ${s.verifier} test the claim without trusting ${s.prover}. Checks look at where the chips are, how much power the site draws, the chips' logs, how the training run was done, and what staff say. Some can be used today; others still need R&amp;D.</div></div>`;
     h += `</div>
-      <div class="sec-h big"><h2>How the game works</h2></div>
+      <div class="sec-h sub"><h3>The Actors</h3></div>
       <div class="bento">
         <div class="pnl amb span3">${I.prover()}<div class="t-title">${s.prover_tag}${st.sc === 'int' ? ' <span class="dim">· the Developer</span>' : ''}</div>
           <p class="small dim grow" style="margin:6px 0 0">Must prove it is following the rules, and has every reason to cheat if it thinks it can get away with it.</p></div>
@@ -457,7 +523,7 @@ function render() {
           <p class="small dim grow" style="margin:6px 0 0">Checks the Developer's claims without simply taking its word for it.</p></div>
         <p class="dim small span6" style="margin:0">Researchers working on AI verification call these two sides the Prover and the Verifier.</p>
       </div>
-      <div class="sec-h big"><h2>What you will play</h2></div>
+      <div class="sec-h sub"><h3>The Stages</h3></div>
       <p class="dim" style="margin:0 0 10px">${s.Prover} trained a model on 10 chips. The rule allows 5. You play both sides. As the regulator you play twice: locally, then internationally. You can jump to any step at any time.</p>
       <div class="steps">${stepCards(false)}</div>
       <button class="go amb play" onclick="go('red')">Play</button>`;
@@ -466,25 +532,25 @@ function render() {
   if (st.stage === 'red') {
     const base = C.baseline[st.sc];
     h += avatars('p') + mission('var(--amb)', [
-        'Drag your 5 extra chips onto tricks, or tap a trick to add a chip. Tap a placed chip to take it back.',
-        'Each technique says what you do and why it is hard to catch. If doing one too much makes it easier to catch, a <span style="color:var(--red)">red warning</span> says why.',
+        'Drag your 5 illegal chips into different tricks, or tap a trick to add a chip. Each chip you place shows how much you rely on that trick to evade the rules.<span class="li-note">In reality, a developer would rarely use one trick per chip, and would likely use several tricks at once.</span>',
+        'Each trick says what you do and why it is hard to catch. If doing one too much makes it easier to catch, a <span style="color:var(--red)">red warning</span> says why.',
         `Press <b style="font-weight:500">Face the inspection</b>. Today ${s.verifier} only has: ${Object.keys(base).map(id => M(id).name.toLowerCase()).join(', ')}.`],
       'get through today\'s checks without being caught.', 'Hide 5 chips, then face the inspection.');
     const left = C.hidden_chips - placed();
-    h += `<div class="pnl dcz-wrap"><div class="t-title">Where you could hide</div><div class="dim small" style="margin:2px 0 10px">Six ways to hide compute, one at a time. Pick a number, then switch between <b style="font-weight:500">Without</b> and <b style="font-weight:500">With</b> the technique to see what the developer changes.</div>
+    h += `<div class="pnl dcz-wrap"><div class="t-title">Where you could hide</div><div class="dim small" style="margin:2px 0 10px">Six tricks to hide compute, one at a time. Pick a number, then switch between <b style="font-weight:500">Without</b> and <b style="font-weight:500">With</b> the trick to see what the developer changes.</div>
         ${zoomBox('dev', C.tricks)}</div>`;
     h += `<div class="bgrid"><aside class="side"><div class="pnl tray side-tray"><div class="tray-row"><div><div class="mono" style="color:var(--amb)">Your chips to hide · ${left} of 5 left</div>
-        <div class="small dim">${left ? 'Drag each chip onto a technique on the right, or press + on it.' : 'All 5 placed. Drag a chip back here, or press − on a trick, to change your plan.'}</div></div>
+        <div class="small dim">${left ? 'Drag each chip onto a trick on the right, or press + on it.' : 'All 5 placed. Drag a chip back here, or press − on a trick, to change your plan.'}</div></div>
         <div class="bin tray-bin" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'tray')">${Array.from({length: left}, () => chipI('tray')).join('') || '<span class="dim small" style="padding:6px">All placed</span>'}</div></div></div></aside><div class="bmain">
       <div class="tlist">${C.tricks.map(t => { const n = st.lay[t.id] || 0; return `<div class="pnl trick" style="margin:0">
-        <div class="trick-hd"><div><div class="c-title"><span class="tnum">${C.tricks.indexOf(t) + 1}</span>${t.name}</div><button class="showme" onclick="zoomShow('${t.id}')">Show me ↑</button><details class="more"><summary>Explanation</summary><div class="dim small">${t.one}</div></details></div>
+        <div class="trick-hd"><div><div class="c-title"><span class="tnum">${C.tricks.indexOf(t) + 1}</span>${t.name}</div><button class="showme" onclick="zoomShow('${t.id}')">Show me ↑</button></div>
           <div class="pm"><button onclick="remChip('${t.id}')" ${n ? '' : 'disabled'} aria-label="Take a chip off ${t.name}">−</button><span class="pm-n">${n}</span><button onclick="addChip('${t.id}')" ${left ? '' : 'disabled'} aria-label="Put a chip on ${t.name}">+</button></div></div>
         <div class="bin drop ${n ? 'has' : ''}" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'${t.id}')">${Array.from({length: n}, () => chipI(t.id)).join('')}${left ? `<span class="slot" onclick="addChip('${t.id}')" title="Add a chip">+</span>${n ? '' : '<span class="hint">Drag a chip here</span>'}` : ''}</div>
         ${C.riskfrom.dom[t.id] && n >= C.riskfrom.dom[t.id] ? `<div class="gr r crowd" role="status"><b>Riskier the more you do this</b>${C.risk[t.id]}</div>` : ''}</div>`; }).join('')}</div>`
       + err() + `<button class="go amb" onclick="runRed()" style="margin-top:12px">${st.busy ? `Running ${C.runs} simulated audits…` : `Face the inspection (${placed()}/5 placed)`}</button>`;
     if (!st.red && !st.busy) h += `<div class="empty">${window.ILL.emptyInspection()}<div class="t-title">No inspection yet</div><div class="small">Place all 5 chips, then face the inspection to see whether today's checks catch you.</div></div>`;
     if (st.red) {
-      h += `<div class="pnl amb" style="margin-top:12px"><div class="mono" style="color:var(--amb)">Inspection result</div>${outcome(st.red)}<div style="margin-top:10px">${proverExplanation(st.red)}</div><div class="small" style="margin-top:10px">${inspectLink(st.red.layout)}</div></div>
+      h += `<div class="pnl amb" style="margin-top:12px"><div class="mono" style="color:var(--amb)">Inspection result</div>${outcome(st.red, 'p')}<div class="small" style="margin-top:10px">${inspectLink(st.red.layout)}</div></div>
         <button class="go" onclick="go('res')">Now switch sides</button>`;
     }
     h += `</div></div>`;   // end .bmain / .bgrid
@@ -542,7 +608,7 @@ function render() {
     h += `<div class="bgrid"><aside class="side"><div class="pnl">
       <div><div class="mono">Coins ${left} of ${s.coins} left</div><div>${Array.from({length: s.coins}, (_, i) => i < left ? `<span class="coin" draggable="true" ondragstart="dStart(event,'coin','wallet')" title="Drag onto a check"></span>` : '<span class="coin used"></span>').join('')}</div></div>
       ${s.keys !== null ? `<div style="flex:1;min-width:220px"><div class="mono">Permission keys ${s.keys - ku} of ${s.keys} left</div><div>${Array.from({length: s.keys}, (_, i) => `<span class="key ${i < ku ? 'used' : ''}"></span>`).join('')}</div><div class="dim" style="font-size:11.5px;margin-top:3px">You don't place keys. They are used up automatically when a step inside ${s.prover} switches on.</div></div>` : ''}
-    <div class="side-trk dim small">How well your setup does is only revealed when you run the audit. Think about which hiding techniques each check can see, then test it.</div></div></aside><div class="bmain">` + err();
+    <div class="side-trk dim small">How well your setup does is only revealed when you run the audit. Think about which tricks each check can see, then test it.</div></div></aside><div class="bmain">` + err();
     let layer = '';
     checks().forEach(m => {
       const c = st.coins[m.id] || 0, L = levelOf(m.id, c);
@@ -560,7 +626,6 @@ function render() {
         <div class="mono" style="color:var(--amb)">Developer's move</div>
         <div style="margin:2px 0 10px">${s.Prover} tried all ${C.layouts} hiding plans and chose <span style="color:var(--amb)">${layTxt(X.layout)}</span>.</div>
         ${outcome(X)}
-        <div class="small" style="margin-top:10px"><b style="font-weight:500">Why this plan:</b> <span class="dim">${esc(X.why)}</span></div>
         <div class="small" style="margin-top:8px">${inspectLink(X.layout, X.coins, X.works)}</div></div>
 `;
       
@@ -576,22 +641,21 @@ function render() {
   if (st.stage === 'debrief') {
     const best = sc => { const p = sc === st.sc ? st : (st.per[sc] || {}); const hs = p.hist || []; return hs.length ? Math.max(...hs.map(x => x.est.any)) : null; };  // best round: highest chance of catching
     const bd = best('dom'), bi = best('int');
-    const cell = (v, label) => `<div class="pnl" style="margin:0"><div class="mono">${label}</div>${v === null ? '<div class="t-title">–</div><div class="dim small">Not played yet</div>' : `<div class="score">${gauge(v, 130)}<div><div class="score-w" style="color:${BAND_COL[bandOf(v)]}">${bandWord(v)}</div><div class="dim small">with your best setup</div></div></div>`}</div>`;
+    const cell = (v, label) => `<div class="pnl" style="margin:0"><div class="mono">${label}</div>${v === null ? '<div class="t-title">–</div><div class="dim small">Not played yet</div>' : `<div class="score">${gauge(v, 130)}<div><div class="score-w" style="color:${BAND_COL[bandOf(v)]}">${bandWord(v)}</div><div class="dim small">best setup</div></div></div>`}</div>`;
     h += `<div class="sec-h"><span class="mono" style="color:var(--grn)">Debrief</span></div>
       <div class="grid2" style="margin-bottom:var(--t-gap)">${cell(bd, 'Local · regulator vs company')}${cell(bi, 'International · State B vs State A')}</div>
-      ${bd !== null && bi !== null ? `<p class="small dim" style="margin:0 0 var(--t-gap)">${bandOf(bi) < bandOf(bd) ? `The same budget catches less internationally (${BANDS[bandOf(bd)].toLowerCase()} at home, ${BANDS[bandOf(bi)].toLowerCase()} between countries). Treaty limits, tampering and quieter staff all cost you, and spies only partly make up for it.` : (bi < bd ? 'Your international setup caught a little less, but stayed in the same band.' : 'Your international setup did as well or better: spies made up for the treaty limits.')}</p>` : ''}
-      <div class="seg" style="margin-bottom:12px">${['dom', 'int'].map(k => `<button class="${st.sc === k ? 'on' : ''}" onclick="setSc('${k}')">${k === 'dom' ? 'Local' : 'International'}</button>`).join('')}</div>`;
-    h += mission('var(--grn)', ['Read the table: each row is a trick, each column a check working on its own.', 'Then look at the plans the Developer actually used against you.'], 'see where the gaps are, and why layering checks matters.', 'Which check catches which trick.');
-    h += `<div style="font-size:17px;margin:4px 0 10px">If the Developer hides all 5 chips with this trick, will this check catch it?</div>`;
+      ${bd !== null && bi !== null ? `<p class="small dim" style="margin:0 0 var(--t-gap)">${bandOf(bi) < bandOf(bd) ? `The same budget catches less internationally (${BANDS[bandOf(bd)].toLowerCase()} locally, ${BANDS[bandOf(bi)].toLowerCase()} between countries). Treaty limits, tampering and quieter staff reduce detection, and intelligence only partly makes up for it.` : (bi < bd ? 'The international setup caught slightly less, but stayed in the same band.' : 'The international setup did as well or better: intelligence made up for the treaty limits.')}</p>` : ''}
+      <div class="seg" style="margin-bottom:12px">${['dom', 'int'].map(k => `<button class="dsc dsc-${k} ${st.sc === k ? 'on' : ''}" onclick="setSc('${k}')">${k === 'dom' ? 'Local' : 'International'}</button>`).join('')}</div>`;
+    h += `<div style="font-size:17px;margin:4px 0 10px">How likely each check, working alone, is to catch each trick</div>`;
     if (!st.cov) h += '<p class="dim">Loading…</p>';
     else {
-      const cv = st.cov, word = p => p >= .7 ? ['y', 'Usually'] : p >= .2 ? ['s', 'Sometimes'] : ['n', 'No'];
-      h += `<div class="pnl"><div class="mono" style="margin-bottom:4px">What this shows</div>${cv.takeaways.map(x => `<div class="small">· ${esc(x)}</div>`).join('')}</div>
+      const cv = st.cov, word = p => p >= .65 ? ['y'] : p >= .15 ? ['s'] : ['n'];
+      h += `<div class="pnl"><div class="mono" style="margin-bottom:6px">What this shows</div><ul class="cl">${cv.takeaways.map(x => `<li><span class="small">${esc(x)}</span></li>`).join('')}</ul></div>
         <table class="cm"><colgroup><col style="width:20%">${cv.checks.map(() => '<col>').join('')}<col style="width:10%"></colgroup>
-        <tr><th style="text-align:left;padding-left:4px">If ${s.prover} hides all 5 chips by…</th>${cv.checks.map(id => `<th title="${M(id).name}" style="color:${CC(M(id))}">${M(id).short}</th>`).join('')}<th style="color:var(--blu)">Your setup</th></tr>
-        ${cv.rows.map(r => `<tr><td class="r">${r.name}</td>${cv.checks.map(id => { const [w, l] = word(r.cells[id]); return `<td class="${w}">${l}</td>`; }).join('')}${r.yours !== undefined ? (() => { const [w] = word(r.yours); return `<td class="${w}" style="border-left:1px solid var(--blu)">${bar5(r.yours, 1)}</td>`; })() : '<td class="n" style="border-left:1px solid var(--blu)">–</td>'}</tr>`).join('')}</table>
-        <div class="dim small" style="margin-top:8px">Column colours match the checks. Each check works alone at step 2. The last column is your whole setup.</div>`;
-      if (st.hist.length) h += `<div class="mono" style="margin:18px 0 6px">Plans the Developer used against you</div>` + st.hist.map((x, i) => `<div class="pnl"><div>Round ${i + 1}: <span style="color:var(--amb)">${layTxt(x.layout)}</span></div><div class="dim small">${bandWord(x.est.any)}. ${esc(x.why)}</div></div>`).join('');
+        <tr><th style="text-align:left;padding-left:4px">Trick (all 5 chips)</th>${cv.checks.map(id => `<th title="${M(id).name}" style="color:${CC(M(id))}">${M(id).short}</th>`).join('')}<th style="color:var(--blu)">Your ${st.sc === 'int' ? 'international' : 'local'} setup</th></tr>
+        ${cv.rows.map(r => `<tr><td class="r">${r.name}</td>${cv.checks.map(id => { const [w] = word(r.cells[id]); return `<td class="${w}">${bar5(r.cells[id], 1)}<div class="cm-w">${BANDS[bandOf(r.cells[id])]}</div></td>`; }).join('')}${r.yours !== undefined ? (() => { const [w] = word(r.yours); return `<td class="${w}" style="border-left:1px solid var(--blu)">${bar5(r.yours, 1)}<div class="cm-w">${BANDS[bandOf(r.yours)]}</div></td>`; })() : '<td class="n" style="border-left:1px solid var(--blu)">–</td>'}</tr>`).join('')}</table>
+        <div class="dim small" style="margin-top:8px">Each check works alone at step 2. For tampered or withheld logs, each check is shown against the form it can see: attested logs catch edited logs, registry inspections catch withheld ones. The last column is your setup from the latest ${st.sc === 'int' ? 'international' : 'local'} regulator round, with all its checks working together.</div>`;
+      if (st.hist.length) h += `<div class="mono" style="margin:18px 0 6px">Plans the developer used in each round</div>` + st.hist.map((x, i) => `<div class="pnl"><div>Round ${i + 1}: <span style="color:var(--amb)">${layTxt(x.layout)}</span></div><div class="dim small">${bandWord(x.est.any)}.</div></div>`).join('');
       h += `<p class="small" style="margin-top:14px">More: <a href="/about">About the game, its sources and assumptions</a></p>`;
     }
   }

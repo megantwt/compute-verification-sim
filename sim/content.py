@@ -41,7 +41,7 @@ CHECKS = [
         # against chipmakers' shipment records (no visit), and steps 2-3 are treaty inspections.
         "intl": {
             "name": "Registry and shipment records", "short": "Registry",
-            "one": "The state declares its chips. Step 1 cross-checks that list against chipmakers' export records, without visiting anything; steps 2 and 3 send treaty inspectors.",
+            "one": "The state declares its chips, allowing regulators to cross-check that list against chipmakers' export records without visiting the data centre.",
             "limits": "A count mismatch shows chips are missing somewhere, not where. If a state makes its own chips or smuggles them in, shipment records undercount.",
             "steps": ["Not funded", "Shipment cross-check", "Treaty spot inspections", "Treaty stocktakes"],
             "step_help": [
@@ -67,7 +67,7 @@ CHECKS = [
         "reveals": "Only the claim",
         "ready_note": "Ansari (2026) rates attestation of training runs in trusted execution environments (V1) and FlexHEG guarantee processors (V3) as requiring R&D. Baker et al. (2025) note on-chip mechanisms pose unsolved technical problems.",
         "source": "On-chip layer, Baker et al. (2025); Ansari (2026), V1 and V3",
-        "one": "A protected area inside the chip (a trusted execution environment, or a FlexHEG guarantee processor) keeps sealed logs of its work and can prove claims, like total training compute, without revealing the model, its weights or its data.",
+        "one": "A protected area inside the chip (a trusted execution environment, or a FlexHEG guarantee processor) keeps sealed logs of its work and can prove claims. Hence, information like total training compute will be reported without revealing the model, its weights or its data.",
         "limits": "Only chips with the hardware are covered. Side-channel attacks and a state tampering with its own chips can defeat it. If a chip hands over nothing, only the registry makes that silence stand out.",
         "steps": ["Not funded", "On 1 in 3 chips", "On 2 in 3 chips", "On every chip"],
         "dev_help": "Pay to build governance-grade attestation into chips. This is longer-term: development fails 1 time in 3, and you only find out when the audit runs.",
@@ -91,7 +91,7 @@ CHECKS = [
         "reveals": "Only the claim",
         "ready_note": "Ansari (2026) rates proof of training and proof of learning as requiring R&D (V2), building on Shavit (2023).",
         "source": "Shavit (2023); Ansari (2026), V2",
-        "one": "During training, chips save fingerprints of the model and the data used, so a verifier can replay pieces and confirm a model came from the declared run, including that two \"separate\" runs are really one.",
+        "one": "During training, chips will log which model they are training and the data used, so a verifier can replay pieces and confirm a model came from the declared run, including that two \"separate\" runs are really one.",
         "limits": "The protocols are still nascent, and replaying pieces needs a computer cluster both sides trust.",
         "steps": ["Not funded", "On 1 in 3 chips", "On 2 in 3 chips", "On every chip"],
         "dev_help": "Pay to develop proof of training. This is longer-term: development fails 1 time in 3, and you only find out when the audit runs.",
@@ -138,7 +138,7 @@ CHECKS = [
         "reveals": "A lot",
         "ready_note": "Baker et al. (2025): whistleblower programmes are relatively simple, precedented and implementation-ready; interviews are relatively simple and precedented.",
         "source": "Personnel layer, Baker et al. (2025)",
-        "one": "A whistleblower programme plus staff interviews: protected channels for staff to report, and inspectors questioning people for inconsistencies.",
+        "one": "A whistleblower programme and staff interviews will allow inspectors to check for inconsistencies.",
         "limits": "Small, loyal, well-coached teams rarely give themselves away.",
         "steps": ["Not funded", "Hotline and yearly interviews", "Legal protection and quarterly interviews", "Rewards and frequent interviews"],
         "step_help": [
@@ -204,7 +204,7 @@ TRICKS = [
      "crowd": 3,
      "why": "No logs and not on the registry. Only power meters, people or intelligence reveal them."},
     {"id": "relocate", "short": "Move to a secret site", "name": "Move chips to a secret site", "icon": "ti-truck", "subgoal": "2B.2", "people": 6,
-     "one": "Quietly move registered chips to a hidden facility and report them as idle. Their logs say they sat idle, and the hidden site has no power meters.",
+     "one": "Move registered chips to a hidden facility and report them as idle. Their logs say they sat idle, and the hidden site has no power meters.",
      "green": "These are registered chips, moved to a facility the Regulator does not know about. Their logs claim they sat idle at the registered site, and the hidden facility has no meters.",
      "red": "Surprise inspections may find the chips missing, attested chip logs can expose the fake idle logs, and each chip needs 6 people who know.",
      "crowd": 2,

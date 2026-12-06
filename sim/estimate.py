@@ -133,8 +133,23 @@ def detect(scenario, layout, levels, works=None):
         ({"check": c, "label": label(c, layout), "p": p, "suspicion": c == "intel"} for c, p in probs.items()),
         key=lambda x: -x["p"],
     )
+    for x in parts:                      # which of the player's techniques this check would expose
+        x["exposes"] = exposes(scenario, layout, levels, works, x["check"])
+    tech = {x for x in parts if x["check"] != "ins" for x in x["exposes"]}
+    unseen = [t for t in TRICK_IDS if layout.get(t) or (t == "edit" and layout.get("withhold")) if t not in tech]
     variant = "withhold" if layout.get("withhold") else ("edit" if layout.get("edit") else None)
-    return {"any": any_, "proven": proven, "miss": miss, "parts": parts, "log_variant": variant}
+    return {"any": any_, "proven": proven, "miss": miss, "parts": parts, "unseen": unseen, "log_variant": variant}
+
+
+def exposes(scenario, layout, levels, works, cid):
+    """The visible techniques in this layout that check `cid` could catch on its own."""
+    out = []
+    for t in ALL_TRICK_IDS:
+        if layout.get(t) and check_probabilities(scenario, {t: layout[t]}, levels, works).get(cid, 0) > 0:
+            v = "edit" if t == "withhold" else t
+            if v not in out:
+                out.append(v)
+    return [t for t in TRICK_IDS if t in out]
 
 
 @lru_cache(maxsize=1)
