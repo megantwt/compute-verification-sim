@@ -6,6 +6,7 @@ used where speed matters: scoring all 252 hiding plans for the adaptive
 Prover, the live risk readout, and the debrief table. tests/ checks that
 it agrees with the simulation.
 """
+# AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 import math
 from functools import lru_cache

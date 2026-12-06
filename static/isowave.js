@@ -1,3 +1,4 @@
+// AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 // Isometric wave beside the title: a wire-frame sheet (the "data centre floor")
 // rippling over a fading isometric grid, with a small readout underneath.
 // Every number comes from CSS tokens (--t-wave-*), so the design panel can tune it.

@@ -1,4 +1,5 @@
 """Tests for the verification engine. Run with:  python -m pytest -q"""
+# AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 import random
 

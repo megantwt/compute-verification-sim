@@ -10,6 +10,7 @@ where noted for the Verifier's own field work (power-alarm follow-up
 inspections and intelligence), which is modelled as a chance of finding
 what is physically there.
 """
+# AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 import hmac
 

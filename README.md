@@ -2,7 +2,7 @@
 
 #### Video Demo: <ADD YOUTUBE URL>
 
-#### Description
+#### Description:
 
 Compute Verification Simulator is an interactive game about how regulators could check the computing power ("compute") used to train frontier AI models. It is written for policymakers with no technical background. Its purpose is to show which verification methods available today can detect an AI developer that is trying to evade a compute rule, where the gaps are, and which new methods would close them. Political feasibility is deliberately out of scope.
 

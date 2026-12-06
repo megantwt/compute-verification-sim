@@ -1,3 +1,4 @@
+// AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 // Compute Verification Simulator: game front end. Styling comes from design tokens (style.css).
 // Detection numbers come from the Flask API (sim/ package).
 

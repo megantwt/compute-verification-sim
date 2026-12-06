@@ -1,3 +1,4 @@
+// AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 // Cursor glow. Sets --mx/--my on the page and --cx/--cy on each card so the
 // CSS can draw a soft light that follows the mouse (see "cursor glow" in style.css).
 // Off when <html data-cursor="off">, on touch screens, and with reduced motion.

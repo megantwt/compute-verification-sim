@@ -1,3 +1,4 @@
+// AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 /* Draw the zoomable isometric data centre on a canvas and return controls for it.
  * @param {HTMLElement} root  element holding a <canvas>
  * @param {Object} [opts]  {hiding: bool (Developer page), checks: bool (Regulator page), notes: {id: [title, text]},

@@ -5,6 +5,7 @@ valid chip signature without the key locked inside the chip. In the
 international scenario a state may tamper with its own hardware, so a
 forgery succeeds with probability params.SCENARIOS[...]['tamper'].
 """
+# AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 from . import params as P
 from .world import write_chain, sha

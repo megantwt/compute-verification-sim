@@ -4,6 +4,7 @@ The world contains the Prover's legal chips plus its 5 hidden chips,
 placed according to the hiding plan. Everything is recorded honestly
 here; tricks.py then tampers with what the Verifier receives.
 """
+# AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 import hashlib
 import hmac

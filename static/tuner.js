@@ -1,3 +1,4 @@
+// AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 // Design panel: live sliders for every visual token, presets, snapshots and notes.
 // Only loaded when the app is started with CVS_TUNER=1 (see theme.py).
 // "Save to project" writes static/theme.json, which is what ships.

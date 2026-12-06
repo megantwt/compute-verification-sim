@@ -1,3 +1,4 @@
+// AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 // Isometric line illustrations for the briefing cards and empty states, in the
 // same style as the title's wave: thin wire-frames standing on a fading floor grid.
 // Drawn with currentColor and CSS classes, so they follow the design tokens

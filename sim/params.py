@@ -5,6 +5,7 @@ qualitative lessons of the verification literature. They are not
 empirical estimates. The Limits page renders this file so players can
 see exactly what the model assumes.
 """
+# AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 # The story: the Prover trained on 10 chips, the rule allows 5.
 LEGAL_CHIPS = 5

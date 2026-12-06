@@ -1,4 +1,5 @@
 """Audits: Monte Carlo over simulated worlds, development rolls and the adaptive Developer."""
+# AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 import random
 

@@ -5,6 +5,7 @@ variables on every page, so whatever is saved there is what ships. The design
 panel (static/tuner.js) only appears when the CVS_TUNER environment variable is
 set (CVS_TUNER=1 flask run), so players never see it.
 """
+# AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 import json
 import os

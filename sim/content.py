@@ -4,6 +4,7 @@ Wording here is meant to be edited without touching the engine.
 Readiness tiers follow Ansari (2026)'s feasibility scale where the paper
 rates a comparable mechanism, and Baker et al. (2025) otherwise.
 """
+# AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 READINESS = {
     "today": {"label": "Today", "long": "Deployable today"},
