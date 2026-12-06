@@ -1,0 +1,44 @@
+{
+  "vars": {
+    "--t-bg-c": "0",
+    "--t-bg-h": "0",
+    "--t-bg-l": "0.08",
+    "--t-border": "0.5px",
+    "--t-fill": "0.4",
+    "--t-fs": "15.5px",
+    "--t-gap": "32px",
+    "--t-glow": "0.45",
+    "--t-hw": "560",
+    "--t-label-track": "0.025em",
+    "--t-lift": "0.1",
+    "--t-line-a": "0",
+    "--t-pad": "36px",
+    "--t-radius": "0px",
+    "--t-scale": "1.6",
+    "--t-shadow": "0.55",
+    "--t-sheen": "2",
+    "--t-tex-a": "15",
+    "--t-tex-size": "8px",
+    "--t-txt-l": "0.92",
+    "--t-width": "1040px"
+  },
+  "fonts": {
+    "body": "Manrope",
+    "head": "Manrope",
+    "label": "Manrope"
+  },
+  "options": {
+    "avatar": "circle",
+    "btn": "ghost",
+    "cursor": "both",
+    "hero": "scan",
+    "heroshine": "on",
+    "herovis": "wave",
+    "illus": "on",
+    "labelcase": "none",
+    "motion": "on",
+    "texture": "glow"
+  },
+  "snapshots": {},
+  "note": ""
+}

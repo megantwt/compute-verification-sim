@@ -145,8 +145,8 @@ function avatars(me) {
 }
 
 function mission(colour, steps, goal, short) {
-  if (st.hideMission[st.stage]) return `<div class="pnl mission" ><div class="hd"><span class="m-tag">Your mission</span><span class="dim small">${short}</span><button onclick="toggleMission()">Show</button></div></div>`;
-  return `<div class="pnl mission" ><div class="hd"><span class="m-tag">Your mission</span><button onclick="toggleMission()">Hide</button></div>
+  if (st.hideMission[st.stage]) return `<div class="pnl mission" ><div class="hd"><span class="m-tag">Mission</span><span class="dim small">${short}</span><button onclick="toggleMission()">Show</button></div></div>`;
+  return `<div class="pnl mission" ><div class="hd"><span class="m-tag">Mission</span><button onclick="toggleMission()">Hide</button></div>
     <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol><div class="goal"><span class="g-lab">Goal</span>${goal.charAt(0).toUpperCase() + goal.slice(1)}</div></div>`;
 }
 
@@ -378,7 +378,7 @@ const TERMS = [
 ];
 // The data centre zoom on the briefing: four stops across three levels, each introducing one term.
 const ZOOM_TEXT = [
-  ['1 · Facility', 'A data centre', 'Most of the site is <b>data halls</b>: buildings filled with <b>racks</b>, tall cabinets of computers lined up in rows. The rest is the power and cooling that keep them running.'],
+  ['1 · Facility', 'A data centre', 'Each AI chip works on a <b>run </b>which can be thought of as a task that the chip must complete. There are different kinds of runs, but compute verification cares about <b>training runs</b>, the huge runs that create a new AI model. As it works, the chip keeps a <b>log</b>, which is a record of which run it worked on, and when.'],
   ['2 · Racks', 'Inside a data hall', 'Each rack holds a stack of <b>servers</b>: the individual computers.'],
   ['3 · Server', 'Inside one server', 'Two kinds of chip. <b>CPUs</b> (orange) run the server. <b>AI chips</b>, also called GPUs (blue), do the heavy computing: here, 10 of them. When this game says "chips", it means the AI chips.'],
   ['4 · AI chip', 'What a chip is doing', 'Each AI chip works on a <b>run</b>: a job it computes. There are different kinds, but compute verification cares about <b>training runs</b>, the huge runs that create a new AI model. As it works, the chip keeps a <b>log</b>: its record of which run it worked on, and when.'],
@@ -501,9 +501,9 @@ function render() {
 
   if (st.stage === 'brief') {
     const I = window.ILL;
-    h += `<div class="sec-h"><span class="mono">Briefing</span></div>
+    h += `<div class="sec-h"></div>
       <div class="bento">
-        <div class="pnl span6 dcz-wrap"><div class="t-title">Inside a data centre</div><div class="dim small" style="margin:2px 0 10px">Before the rules, the parts. Step through from the whole site down to the chips and what they're doing.</div>
+        <div class="pnl span6 dcz-wrap"><div class="t-title">What is a data centre</div><div class="dim small" style="margin:2px 0 10px">A brief introduction to compute, chips and workloads.</div>
           <div id="dcz"><canvas class="dcz"></canvas>
             <div class="dcz-bar"><button class="dcz-b" id="dcz-bk" aria-label="Back">← Back</button><div class="dcz-dots" id="dcz-dots"><span></span><span></span><span></span><span></span></div><button class="dcz-b" id="dcz-nx">Next →</button><span class="mono dim" id="dcz-lv"></span></div>
             <div class="dcz-cap"><div class="t-title" id="dcz-tt"></div><div class="dim small" id="dcz-df"></div></div></div>
@@ -511,31 +511,30 @@ function render() {
       </div>
       <div class="sec-h big"><h2>The Game</h2></div>
       <div class="bento">
-        <div class="pnl span2">${I.training()}<div class="t-title">AI is trained on chips</div><div class="dim small">A training run, the job that builds a frontier AI model, uses huge numbers of specialised chips for months. In this game, each chip stands for thousands of real ones.</div></div>
-        <div class="pnl span2">${I.rule()}<div class="t-title">The rule</div><div class="dim small">${s.rule}</div></div>
-        <div class="pnl span2">${I.layers()}<div class="t-title">Verification</div><div class="dim small">Nobody can simply look inside a data centre and count. Verification means checks that let ${s.verifier} test the claim without trusting ${s.prover}. Checks look at where the chips are, how much power the site draws, the chips' logs, how the training run was done, and what staff say. Some can be used today; others still need R&amp;D.</div></div>`;
+        <div class="pnl span2">${I.training()}<div class="t-title">AI is trained on chips</div><div class="dim small">A training run, the job that builds a frontier AI model, uses a huge number of AI chips/GPUs for months. In this game, each chip stands for thousands of real ones.</div></div>
+        <div class="pnl span2">${I.rule()}<div class="t-title">Regulations</div><div class="dim small">Regulators often treat training compute as a rough measure of how powerful a model is.<br><br>${s.rule}</div></div>
+        <div class="pnl span2">${I.layers()}<div class="t-title">Verification methods</div><div class="dim small">However, looking inside data centres and just counting the no. of chips is infeasible. Amongst other considerations, it does not tell a regulator the size of the run, the type of run and whether the chip is idle or running.<br><br>Verification methods are hence required for a regulator to check the developer's claims without trusting the developer. Checks look at where the chips are, how much power the site draws, the chips' logs, how the training run was done, and what staff say.<br><br>Some methods can be used today; others still need R&amp;D.</div></div>`;
     h += `</div>
       <div class="sec-h sub"><h3>The Actors</h3></div>
       <div class="bento">
         <div class="pnl amb span3">${I.prover()}<div class="t-title">${s.prover_tag}${st.sc === 'int' ? ' <span class="dim">· the Developer</span>' : ''}</div>
           <p class="small dim grow" style="margin:6px 0 0">Must prove it is following the rules, and has every reason to cheat if it thinks it can get away with it.</p></div>
         <div class="pnl blu span3">${I.verifier()}<div class="t-title">${s.verifier_tag}${st.sc === 'int' ? ' <span class="dim">· the Regulator</span>' : ''}</div>
-          <p class="small dim grow" style="margin:6px 0 0">Checks the Developer's claims without simply taking its word for it.</p></div>
-        <p class="dim small span6" style="margin:0">Researchers working on AI verification call these two sides the Prover and the Verifier.</p>
+          <p class="small dim grow" style="margin:6px 0 0">Checks whether the Developer's compute is in compliance with the regulations.</p></div>
       </div>
       <div class="sec-h sub"><h3>The Stages</h3></div>
-      <p class="dim" style="margin:0 0 10px">${s.Prover} trained a model on 10 chips. The rule allows 5. You play both sides. As the regulator you play twice: locally, then internationally. You can jump to any step at any time.</p>
+      <p class="dim" style="margin:0 0 10px">${s.Prover} trained a model on 10 chips. The rule allows 5. You will first play the developer which has an incentive to under-report compute and evade regulations. Then you play the regulator which is attempting to clamp down on developers. You first play a local regulation before playing an international regulator.</p>
       <div class="steps">${stepCards(false)}</div>
       <button class="go amb play" onclick="go('red')">Play</button>`;
   }
 
   if (st.stage === 'red') {
     const base = C.baseline[st.sc];
-    h += avatars('p') + mission('var(--amb)', [
+    h += mission('var(--amb)', [
         'Drag your 5 illegal chips into different tricks, or tap a trick to add a chip. Each chip you place shows how much you rely on that trick to evade the rules.<span class="li-note">In reality, a developer would rarely use one trick per chip, and would likely use several tricks at once.</span>',
         'Each trick says what you do and why it is hard to catch. If doing one too much makes it easier to catch, a <span style="color:var(--red)">red warning</span> says why.',
-        `Press <b style="font-weight:500">Face the inspection</b>. Today ${s.verifier} only has: ${Object.keys(base).map(id => M(id).name.toLowerCase()).join(', ')}.`],
-      'get through today\'s checks without being caught.', 'Hide 5 chips, then face the inspection.');
+        `Press <b>Face the inspection</b>. This checks whether your tricks are effective against today's checks which include: ${Object.keys(base).map(id => M(id).name.toLowerCase()).join(', ')}.`],
+      'hide the workloads you do not want the regulator to know about and avoid detection.', 'Hide 5 chips, then face the inspection.');
     const left = C.hidden_chips - placed();
     h += `<div class="pnl dcz-wrap"><div class="t-title">Where you could hide</div><div class="dim small" style="margin:2px 0 10px">Six tricks to hide compute, one at a time. Pick a number, then switch between <b style="font-weight:500">Without</b> and <b style="font-weight:500">With</b> the trick to see what the developer changes.</div>
         ${zoomBox('dev', C.tricks)}</div>`;
@@ -559,7 +558,7 @@ function render() {
   if (st.stage === 'res') {
     const ex = M('logs');
     st.seenRes = true;
-    h += `<div class="sec-h"><span class="mono" style="color:var(--blu)">Local · pre-briefing</span></div>` + avatars('v');
+    h += `<div class="sec-h"><span class="mono" style="color:var(--blu)">Local · pre-briefing</span></div>`;
     h += brief('var(--blu)', 'Your mission · at home', 'Stop the Developer slipping past the rule.',
       `A developer in your country is training an AI model on 10 chips. The rule caps an unreported run at 5, so it will try to hide the other 5. This is your jurisdiction: you can walk into any data centre, read any log and question any employee. No other government has to agree, and nothing has to stay secret from you. Your only job is to <b>catch the evasion.</b>`,
       ['<b>Your budget.</b> How coins buy checks, step by step.', '<b>R&amp;D risk.</b> Why some checks may not work when you need them.'],
@@ -575,7 +574,7 @@ function render() {
 
   if (st.stage === 'intro') {
     st.seenIntro = true;
-    h += `<div class="sec-h"><span class="mono" style="color:var(--vio)">International · pre-briefing</span></div>` + avatars('v');
+    h += `<div class="sec-h"></div>`;
     h += brief('var(--vio)', 'Your mission · between countries', 'Verify a rival without asking it to give away its secrets.',
       `${s.rule} You play ${s.verifier}. Catching the evasion is still the job, but now you only get in if ${s.prover} agrees, and it will only agree to checks that don't expose its model weights, training data or chip designs. So the question changes: not just "can we catch it?" but "can we catch it in a way both sides will sign up to?" You also get a new check of your own: <b>national intelligence</b>.`,
       ['<b>Access is limited by the treaty.</b> You can only do what the other state agrees to.', '<b>Additional difficulties of international verification.</b> Why a state is harder to check than a company.'],
@@ -596,10 +595,10 @@ function render() {
 
   if (st.stage === 'blue' || st.stage === 'iblue') {
     h += (st.stage === 'iblue'
-      ? `<div class="sec-h"><span class="mono" style="color:var(--vio)">International · build ${s.verifier}'s checks</span><button class="back" onclick="go('intro')">Review the pre-briefing</button></div>`
-      : `<div class="sec-h"><span class="mono" style="color:var(--blu)">Local · build your checks</span><button class="back" onclick="go('res')">Review the pre-briefing</button></div>`);
+      ? `<div class="sec-h"><button class="back" onclick="go('intro')">Review the pre-briefing</button></div>`
+      : `<div class="sec-h"><button class="back" onclick="go('res')">Review the pre-briefing</button></div>`);
     const left = s.coins - spent(), ku = keysUsed(st.coins);
-    h += avatars('v') + mission('var(--blu)', [
+    h += mission('var(--blu)', [
         `Spend your <b style="font-weight:500">${s.coins} coins</b> on checks. Press + or drag a coin onto a check.`,
         'Each check has 3 steps. A step switches on once it is fully paid. <b style="font-weight:500">Hover over a step</b> to see what it does.',
         `Press <b style="font-weight:500">Run the audit</b>. ${s.Prover} sees your setup, tries every way of hiding its 5 chips, and picks the one you're least likely to catch.`],
