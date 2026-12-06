@@ -2,7 +2,7 @@
 
 **Megan** · Harvard Law School, LL.M. 2027 · CS50, Fall 2026
 
-#### Video Demo: <ADD YOUTUBE URL>
+#### Video Demo: https://youtu.be/EKNerd2zmKY
 
 #### Description:
 
