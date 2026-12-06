@@ -90,4 +90,4 @@ Every visual value (colours, corners, spacing, fonts, texture, illustrations, an
 - **Notes for Claude** is a place to write what you like and what feels off.
 - **Save to project** writes everything to `static/theme.json`. That file is what ships: the server applies it on every page. Commit it so it is shared.
 
-The panel only appears on `localhost`, so visitors to the deployed site never see it. Set the `CVS_TUNER` environment variable to show it elsewhere.
+The panel is hidden by default. Start the app with `CVS_TUNER=1 python3 -m flask run` to show it.

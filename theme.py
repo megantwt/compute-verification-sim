@@ -2,9 +2,8 @@
 
 static/theme.json holds the chosen look. The server turns it into CSS
 variables on every page, so whatever is saved there is what ships. The design
-panel (static/tuner.js) only appears when the site is opened on this computer
-(localhost), or when the CVS_TUNER environment variable is set, so visitors to
-the deployed site never see it.
+panel (static/tuner.js) only appears when the CVS_TUNER environment variable is
+set (CVS_TUNER=1 flask run), so players never see it.
 """
 
 import json
@@ -66,8 +65,7 @@ def load():
 
 
 def tuner_enabled():
-    host = request.host.split(":")[0]
-    return bool(os.environ.get("CVS_TUNER")) or host in ("127.0.0.1", "localhost", "::1")
+    return bool(os.environ.get("CVS_TUNER"))
 
 
 def css_for(theme):
