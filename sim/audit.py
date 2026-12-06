@@ -13,10 +13,17 @@ from .world import build
 def clean_layout(layout):
     """Tidy a hiding plan and check exactly 5 chips are placed.
 
+    Args:
+        layout (dict[str, int]): chips per trick, as sent by the browser.
+    Returns:
+        dict[str, int]: chips for every trick (missing or negative values become 0).
+    Raises:
+        ValueError: if the total is not 5.
+
     Pseudocode:
-        plan = chips on each trick (negative or missing -> 0)
-        if the total is not 5: raise an error
-        return plan
+        out = {t: max(0, int(layout.get(t, 0))) for t in TRICK_IDS}   # dict comprehension
+        if sum(out.values()) != 5: raise ValueError("Place exactly 5 chips.")
+        return out
     """
     out = {t: max(0, int(layout.get(t, 0))) for t in TRICK_IDS}
     if sum(out.values()) != P.HIDDEN_CHIPS:
@@ -27,11 +34,19 @@ def clean_layout(layout):
 def one_audit(rng, scenario, layout, levels, works, pick_variant=True):
     """Run one full simulated audit in a SQLite database (used by the Inspect page).
 
+    Args:
+        rng (random.Random): the random number generator, so a seed repeats the same audit.
+        scenario (str), layout (dict[str, int]), levels (dict[str, int]), works (list[str]),
+        pick_variant (bool): whether to choose the edit or withhold form of the log trick.
+    Returns:
+        tuple[sqlite3.Connection, dict[str, tuple[bool, str]]]: the database and each check's (caught?, detail).
+    Uses: estimate.resolve(), world.build(), tricks.apply(), checks.run_all().
+
     Pseudocode:
-        if pick_variant: choose the edit or withhold form of the log trick (estimate.resolve)
-        db = world.build(...)          (an honest record of every chip, log and meter reading)
-        tricks.apply(db, ...)          (the Developer doctors what the regulator receives)
-        results = checks.run_all(db, ...)   (each funded check reads the doctored data)
+        if pick_variant: layout = resolve(...)
+        db = build(rng, scenario, layout, levels)        # honest records in SQL tables
+        apply(db, rng, scenario, layout)                 # the Developer changes what the regulator receives
+        results = run_all(db, rng, scenario, levels, works)
         return db, results
     """
     if pick_variant:
@@ -45,13 +60,25 @@ def one_audit(rng, scenario, layout, levels, works, pick_variant=True):
 def simulate(scenario, layout, levels, works=None, runs=P.RUNS_PER_AUDIT, seed=None, pick_variant=True):
     """Run many audits and count how often each check, and any check, catches the plan.
 
+    Args:
+        scenario (str), layout (dict[str, int]), levels (dict[str, int]), works (list[str] | None),
+        runs (int, default 300), seed (any, for repeatable results), pick_variant (bool).
+    Returns:
+        dict: "any" (float), "proven" (float), "parts" (list of dicts: check, label, p, suspicion), "runs" (int).
+    Uses: random.Random(), estimate.resolve(), estimate.check_probabilities(), estimate.label().
+
     Pseudocode:
-        chances = estimate.check_probabilities(plan, steps, working checks)
-        repeat runs (300) times:
-            hits = every check whose random draw falls under its chance
-            count each hit; caught += (any hit); proven += (any hit other than intelligence)
-        parts = each check that ever fired, with how often it fired, most often first
-        return caught / runs, proven / runs, parts, runs
+        rng = random.Random(seed)
+        fired = {check: 0 for every check}               # dict of counters
+        caught = proven = 0                              # counters (int)
+        probs = check_probabilities(...)                 # dict check -> p
+        repeat runs times:
+            hits = [check for each (check, p) in probs if rng.random() < p]   # list of checks that fired
+            for each check in hits: fired[check] += 1
+            caught += 1 if hits is not empty
+            proven += 1 if any hit is not "intel"
+        parts = list of {check, label, p = fired / runs, suspicion} for checks that fired, sorted highest first
+        return {"any": caught / runs, "proven": proven / runs, "parts": parts, "runs": runs}
     """
     works = CHECK_IDS if works is None else works
     rng = random.Random(seed)
@@ -76,13 +103,22 @@ def simulate(scenario, layout, levels, works=None, runs=P.RUNS_PER_AUDIT, seed=N
 def roll_development(levels, rng):
     """Roll whether each funded check that still needs R&D actually works.
 
+    Args:
+        levels (dict[str, int]): step of each check.
+        rng (random.Random).
+    Returns:
+        tuple[list[dict], list[str]]: (rolls: {check, name, ok (bool), fail (float)} per R&D check,
+                                        works: ids of every check that did not fail).
+    Uses: params.DEV_FAIL (dict: readiness tier -> failure chance).
+
     Pseudocode:
-        for each funded check with a development cost:
-            fail_rate = 1 in 6 (nearer-term) or 1 in 3 (longer-term)
-            ok = random draw >= fail_rate
-            record (check, ok)
-        works = every check that did not fail
-        return the rolls, works
+        rolls = []
+        for each check id:
+            if the check has a development cost and a step above 0:
+                fail = DEV_FAIL[its readiness]           # 1/6 or 1/3
+                rolls.append({check, name, ok = rng.random() >= fail, fail})
+        works = [check for each check if no roll for it has ok == False]
+        return rolls, works
     """
     rolls = []
     for cid in CHECK_IDS:
@@ -96,9 +132,11 @@ def roll_development(levels, rng):
 def single_trick_rates(scenario, levels, works):
     """Chance of catching all 5 chips hidden with each trick on its own, easiest trick first.
 
-    Pseudocode:
-        for each trick: p = estimate.detect(all 5 chips on that trick)["any"]
-        return the tricks sorted by p, lowest first
+    Args:
+        scenario (str), levels (dict[str, int]), works (list[str]).
+    Returns:
+        list[dict]: {trick, name, p} sorted by p, lowest first.
+    Uses: estimate.detect(), sorted().
     """
     rows = [{"trick": t, "name": TRICK[t]["name"],
              "p": E.detect(scenario, {t: P.HIDDEN_CHIPS}, levels, works)["any"]} for t in TRICK_IDS]
@@ -108,11 +146,18 @@ def single_trick_rates(scenario, levels, works):
 def prover_audit(scenario, layout, seed=None):
     """The Developer's turn: the player's hiding plan against today's checks.
 
+    Args:
+        scenario (str), layout (dict[str, int]), seed (optional).
+    Returns:
+        dict: simulate()'s result plus "layout", "levels" and "estimate" (detect()'s dict).
+    Uses: clean_layout(), params.BASELINE, simulate(), estimate.detect().
+
     Pseudocode:
-        plan = clean_layout(player's plan)
-        steps = today's checks for this scenario
-        result = simulate(plan, steps)
-        add the plan, the steps and the exact estimate (estimate.detect)
+        layout = clean_layout(layout)
+        levels = params.BASELINE[scenario]               # dict: today's checks and their steps
+        result = simulate(scenario, layout, levels, seed=seed)
+        result["layout"] = layout; result["levels"] = levels
+        result["estimate"] = detect(scenario, layout, levels)
         return result
     """
     layout = clean_layout(layout)
@@ -127,16 +172,30 @@ def prover_audit(scenario, layout, seed=None):
 def verifier_audit(scenario, coins, seed=None):
     """The Regulator's turn: development rolls, the Developer's best response, then 300 audits.
 
+    Args:
+        scenario (str), coins (dict[str, int]): coins on each check, seed (optional).
+    Returns:
+        dict: simulate()'s result plus layout, levels, works, development (rolls), singles, why (str),
+              coins and estimate.
+    Raises:
+        ValueError: if the allocation breaks the rules or switches nothing on.
+    Uses: estimate.validate_coins(), estimate.levels_from_coins(), roll_development(),
+          estimate.best_plan(), simulate(), single_trick_rates(), estimate.detect().
+
     Pseudocode:
-        coins = the player's allocation (zeros dropped)
-        if validate_coins finds a problem: raise it
-        steps = levels_from_coins(coins); if no check is switched on: raise an error
-        rolls, works = roll_development(steps)
-        plan = estimate.best_plan(steps, works)       (the Developer picks the gap)
-        result = simulate(plan, steps, works)
-        singles = single_trick_rates(...)
-        why = one sentence on why the Developer chose this plan
-        return result plus plan, steps, works, rolls, singles, why, coins and the exact estimate
+        coins = {check: int(v) for each non-zero entry}
+        problem = validate_coins(scenario, coins); if problem: raise ValueError(problem)
+        levels = levels_from_coins(coins)
+        if every step is 0: raise ValueError("No check is switched on yet ...")
+        rng = random.Random(seed)
+        rolls, works = roll_development(levels, rng)
+        plan = best_plan(scenario, levels, works)        # the Developer picks the gap
+        result = simulate(scenario, plan, levels, works, seed=rng.random())
+        singles = single_trick_rates(scenario, levels, works)
+        estimate = detect(scenario, plan, levels, works)
+        why = sentence: spreading chips beat the best single trick, or this trick is the weakest spot
+        result.update(layout=plan, levels, works, development=rolls, singles, why, coins, estimate)
+        return result
     """
     coins = {cid: int(v) for cid, v in coins.items() if int(v)}
     problem = E.validate_coins(scenario, coins)
@@ -166,27 +225,37 @@ def verifier_audit(scenario, coins, seed=None):
 def coverage(scenario, levels=None, works=None):
     """The Debrief table: each check alone at step 2 against all 5 chips on each trick, plus takeaways.
 
+    Args:
+        scenario (str), levels (dict[str, int] | None): the player's last steps, works (list[str] | None).
+    Returns:
+        dict: "checks" (list of check ids), "rows" (list of {trick, name, cells: dict check -> float,
+              yours: float if levels given}), "takeaways" (list of up to 3 str).
+    Uses: estimate.check_probabilities(), estimate.detect(), max(), dict.setdefault().
+
     Pseudocode:
-        checks = the checks available in this scenario
+        checks = list of check ids available in this scenario
+        alone(t, c) = chance check c alone at step 2 catches 5 chips on trick t
+                      (for the log trick: max over the "edit" and "withhold" forms)
+        rows = []
         for each trick:
-            for each check:
-                cell = chance that check alone (step 2) catches 5 chips on this trick
-                       (for the log trick: the higher of the edit and withhold forms)
-            if the player's steps are given: yours = chance their whole setup catches it
-        likely = cells at 65% or more (the "Likely" band)
-        takeaways:
-            if no check is likely to catch any trick: one line saying only layering works
-            else: the check likely to catch the most tricks,
-                  the tricks no check is likely to catch,
-                  tricks only one check is likely to catch
-        return checks, rows, up to 3 takeaways
+            row = {trick, name, cells = {c: alone(trick, c) for c in checks}}
+            if levels: row["yours"] = detect(scenario, {trick: 5}, levels, works)["any"]
+            rows.append(row)
+        usual = {trick: [checks with a cell >= 0.65]}     # 0.65 = the "Likely" band
+        per_check = {check: count of tricks it is likely to catch}   # dict of counters
+        best = the check with the highest count (max with key)
+        if that count is 0: return one takeaway: only layering checks works
+        takeaways = ["No single check catches every trick. The strongest, <best>, ..."]
+        gaps = tricks with no likely check -> "No check on its own is likely to catch ..."
+        sole = dict check -> tricks only it is likely to catch (built with setdefault) -> "Only <check> ..."
+        return {"checks": checks, "rows": rows, "takeaways": takeaways[:3]}
     """
     s = P.SCENARIOS[scenario]
     checks = [cid for cid in CHECK_IDS if s["spies"] or not CHECK[cid].get("intl_only")]
     n = P.HIDDEN_CHIPS
 
     def alone(t, cid):
-        """Chance one check alone (step 2) catches 5 chips on one trick; for the log trick, the higher of its two forms."""
+        """Chance (float) that one check alone at step 2 catches 5 chips on one trick; for the log trick, the higher of its two forms."""
         forms = ("edit", "withhold") if t == "edit" else (t,)
         return max(E.check_probabilities(scenario, {f: n}, {cid: 2}).get(cid, 0) for f in forms)
 
@@ -221,16 +290,26 @@ def coverage(scenario, levels=None, works=None):
 def inspect(scenario, layout, levels, works=None, seed=0):
     """One example audit plus the full working, for the "See how this was worked out" page.
 
+    Args:
+        scenario (str), layout (dict[str, int]), levels (dict[str, int]), works (list[str] | None), seed (int).
+    Returns:
+        dict for the template: chips (list of dicts), diary (dict or None), model1 / model2 (lists of
+        snapshot dicts), reading (dict or None), staff (int), cards (list of dicts), estimate (dict),
+        funded (list of str), unfunded_targets (dict of bools).
+    Uses: clean_layout(), one_audit(), SQL queries via the q() helper, checks.verify_chain(),
+          world.entry_hash(), world.sign(), world.head_message(), estimate.detect().
+
     Pseudocode:
-        db, results = one_audit(...)
-        chips = every chip with its site, registration, features and true role
-        for each chip with signed logging: check its log chain (checks.verify_chain)
-        diary = the log entries of one hidden chip worth showing, each marked chain OK / seal OK
-        snapshots = Model-1's fingerprints, and Model-2's marked if they link back to Model-1
-        power = the meter's expected and measured reading
-        cards = for each funded check: whether it fired in this audit, what it found,
-                and its exact chance of catching this plan
-        return all of the above (and close the database)
+        db, results = one_audit(random.Random(seed), ...)
+        q(sql, *args) = run a SELECT and return a list of dicts (column name -> value)
+        chips = q(every chip joined with its true role); for chips with signed logs: log_status = verify_chain()
+        pick one hidden chip worth showing; for each of its log entries:
+            chain_ok = previous hash and own hash add up; seal_ok = signature matches sign(key, hash)
+        diary = that chip's entries, missing weeks (list of int), status and end-marker check
+        snapshots = Model-1's fingerprints, and Model-2's with linked = (parent hash is one of Model-1's)
+        cards = for each funded working check: {fired (bool), detail (str), p (exact chance)},
+                sorted with fired checks first, then by chance
+        close the database and return the dict
     """
     from .checks import verify_chain
     from .world import entry_hash, head_message, sign

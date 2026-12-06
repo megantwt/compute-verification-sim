@@ -17,6 +17,12 @@ from .content import ALL_TRICK_IDS, CHECK, CHECK_IDS, TRICK, TRICK_IDS, ON_SITE,
 def phi(z):
     """Standard normal cumulative distribution function.
 
+    Args:
+        z (float): a value on the standard normal scale.
+    Returns:
+        float: the probability (0-1) of a standard normal value below z.
+    Uses: math.erf(), math.sqrt().
+
     Pseudocode:
         return 0.5 * (1 + erf(z / sqrt(2)))
     """
@@ -26,11 +32,17 @@ def phi(z):
 def people(layout):
     """How many staff must know about the hidden chips for this plan.
 
+    Args:
+        layout (dict[str, int]): chips on each trick, e.g. {"split": 2, "hidden": 3}.
+    Returns:
+        int: the number of people in on the secret.
+    Uses: content.TRICK (dict: trick id -> trick dict with a "people" count per chip).
+
     Pseudocode:
-        total = 0
-        for each trick:
-            total += (people that trick needs per chip) * (chips on that trick)
-        return total
+        total = 0                                       # running sum (int)
+        for each trick id t in ALL_TRICK_IDS (list of str):
+            total += TRICK[t]["people"] * layout.get(t, 0)   # people per chip x chips (0 if absent)
+        return total                                    # written with sum() over a generator
     """
     return sum(TRICK[t]["people"] * layout.get(t, 0) for t in ALL_TRICK_IDS)
 
@@ -38,8 +50,14 @@ def people(layout):
 def on_site(layout):
     """How many hidden chips are running at the declared (metered) site.
 
+    Args:
+        layout (dict[str, int]): chips on each trick.
+    Returns:
+        int: chips on the on-site tricks.
+    Uses: content.ON_SITE (tuple of str: "edit", "withhold", "unreg").
+
     Pseudocode:
-        return the number of chips on the on-site tricks (tamper/withhold logs, unregistered chips)
+        return sum of layout.get(t, 0) for each t in ON_SITE
     """
     return sum(layout.get(t, 0) for t in ON_SITE)
 
@@ -47,28 +65,45 @@ def on_site(layout):
 def check_probabilities(scenario, layout, levels, works=None):
     """The core model: the chance each funded check catches this hiding plan.
 
+    Args:
+        scenario (str): "dom" or "int".
+        layout (dict[str, int]): chips on each trick ("edit" and "withhold" are separate keys here).
+        levels (dict[str, int]): step (0-3) of each check, e.g. {"reg": 2, "pow": 1}.
+        works (list[str] | None): checks that survived development; None means all of them.
+    Returns:
+        dict[str, float]: {check id: probability 0-1}, only checks with a chance above 0.0001.
+    Uses: params.CATCH and params.CATCH_INT (nested dicts: check -> trick -> [p at step 1, 2, 3]),
+          params.SCENARIOS (tamper rate), params.POWER_FULL_AT (list), on_site(), people(), insider_chance().
+
     Pseudocode:
-        L(check) = the check's step (0 if unfunded, failed in development, or spies outside the international game)
-        for each "table" check (registry, attested logs, proof of training, intelligence):
-            miss = 1
-            for each trick the table lists for that check:
-                p = table[check][trick][step - 1]          (international table where it differs)
-                if the check relies on the chips' own records: p = p * (1 - chance the state tampers)
-                if intelligence, or the international registry against a size-sensitive trick:
-                    p = p * (chips on that trick / 5)        (bigger hidden operations are easier to spot)
-                miss = miss * (1 - p)                      (needs every trick to slip past)
-            chance[check] = 1 - miss
-        if power metering is funded and some hidden chips run at the declared site:
-            chance["pow"] = base rate for the step * min(1, on-site chips / chips needed for a full signal) * (1 - tamper)
-        if insider reporting is funded and anyone knows:
-            chance["ins"] = 1 - (1 - chance one person talks) ^ (number of people who know)
-        return the chances above 0.01%
+        s = params.SCENARIOS[scenario]                   # dict of this scenario's rules
+        L(check) = the check's step as an int (0 if unfunded, not in works, or spies at home)
+        n = dict {trick: int chips} for every trick, missing ones as 0
+        out = {}                                         # dict that collects the answers
+        share(k) = min(1, k / 5)                         # fraction of the 5 hidden chips
+        strength(check, trick) =
+            0 if the check is off or the trick has no chips
+            p = table[check][trick][step - 1]            # look-up in CATCH (or CATCH_INT internationally)
+            if check reads the chips' own records (in params.TAMPERED, a set): p *= 1 - s["tamper"]
+            if intelligence, or the international registry against a size-sensitive trick: p *= share(n[trick])
+        for each check in ("reg", "logs", "snap", "intel"):
+            miss = 1.0                                   # product of chances of missing (float)
+            for each trick listed under that check in the table:
+                miss *= 1 - strength(check, trick)
+            if miss < 1: out[check] = 1 - miss
+        on = on_site(layout)                             # int
+        if on > 0 and power metering is funded:
+            out["pow"] = CATCH["pow"]["site"][step - 1] * min(1, on / POWER_FULL_AT[step]) * (1 - s["tamper"])
+        ppl = people(layout)                             # int
+        if ppl > 0 and insider reporting is funded:
+            out["ins"] = 1 - (1 - insider_chance(s, step)) ** ppl    # chance at least one person talks
+        return {k: v for k, v in out.items() if v > 1e-4}             # dict comprehension drops tiny values
     """
     s = P.SCENARIOS[scenario]
     works = CHECK_IDS if works is None else works
 
     def L(cid):
-        """The step a check works at here: 0 if unfunded, failed in development, or spies outside the international game."""
+        """The step (int 0-3) a check works at here: 0 if unfunded, not in works, or spies outside the international game."""
         if cid not in works:
             return 0
         if cid == "intel" and not s["spies"]:
@@ -80,7 +115,7 @@ def check_probabilities(scenario, layout, levels, works=None):
     share = lambda k: min(1.0, k / P.HIDDEN_CHIPS)
 
     def strength(cid, t):
-        """Chance one check catches the chips on one trick (see the pseudocode above)."""
+        """Chance (float) one check catches the chips on one trick: a table look-up adjusted for tampering and size."""
         lvl = L(cid)
         if not lvl or not n.get(t):
             return 0.0
@@ -115,9 +150,16 @@ def check_probabilities(scenario, layout, levels, works=None):
 def combine(probs):
     """Combine each check's chance into an overall chance, and a chance backed by shareable proof.
 
+    Args:
+        probs (dict[str, float]): {check id: probability} from check_probabilities().
+    Returns:
+        tuple[float, float]: (chance any check catches it, chance a check other than intelligence catches it).
+
     Pseudocode:
-        miss_all = product of (1 - p) over every check
-        miss_proven = product of (1 - p) over every check except intelligence
+        miss_all = 1.0; miss_proven = 1.0                # running products (floats)
+        for each (check, p) in probs.items():
+            miss_all *= 1 - p                            # checks are independent, so multiply misses
+            if check is not "intel": miss_proven *= 1 - p
         return 1 - miss_all, 1 - miss_proven
     """
     miss_all = 1.0
@@ -130,10 +172,17 @@ def combine(probs):
 
 
 def label(cid, layout):
-    """A plain-language sentence for how a check catches this plan (used in the audit's raw results).
+    """A plain-language sentence for how a check catches this plan.
+
+    Args:
+        cid (str): the check id.
+        layout (dict[str, int]): chips on each trick.
+    Returns:
+        str: the sentence, with the on-site chip count or number of people filled in (f-strings).
+    Uses: on_site(), people().
 
     Pseudocode:
-        look up the sentence for this check, filling in the on-site chip count or number of people
+        build a dict {check id: sentence} and return the entry for cid
     """
     on, ppl = on_site(layout), people(layout)
     return {
@@ -152,10 +201,17 @@ def label(cid, layout):
 def insider_chance(s, level):
     """Chance that one person who knows gives the secret away.
 
+    Args:
+        s (dict): the scenario's rules (leak_per_person and slip_per_person are floats).
+        level (int): insider reporting's step, 1-3.
+    Returns:
+        float: probability 0-1.
+    Uses: params.INTERVIEW_MULT (list of floats by step).
+
     Pseudocode:
-        leak = chance per person of reporting it * step
-        slip = chance per person of slipping up in an interview * interview multiplier for the step
-        return 1 - (1 - leak) * (1 - slip)                (they either report it, or slip up, or both)
+        leak = s["leak_per_person"] * level                  # whistleblowing grows with the step
+        slip = s["slip_per_person"] * INTERVIEW_MULT[level]  # interviews get sharper with the step
+        return 1 - (1 - leak) * (1 - slip)                   # reports it, slips up, or both
     """
     leak = s["leak_per_person"] * level
     slip = s["slip_per_person"] * P.INTERVIEW_MULT[level]
@@ -167,12 +223,20 @@ def resolve(scenario, layout, levels, works=None):
 
     The Developer uses whichever form the current checks are worse at catching.
 
+    Args:
+        scenario (str), layout (dict[str, int]), levels (dict[str, int]), works (list[str] | None).
+    Returns:
+        dict[str, int]: the plan in engine terms, with the log chips under "edit" or under "withhold".
+    Uses: check_probabilities(), combine().
+
     Pseudocode:
-        n = chips on "tamper with or withhold logs"
-        if n == 0: return the plan unchanged
-        as_edit = the plan with those n chips editing their logs
-        as_withhold = the plan with those n chips handing over no logs
-        return whichever of the two has the lower overall chance of being caught
+        n = int(layout.get("edit", 0))
+        base = dict {trick: int chips} for every trick including the internal "withhold"
+        if n == 0: return base
+        as_edit = copy of base with edit = n, withhold = 0       # {**base, ...} dict unpacking
+        as_withhold = copy of base with edit = 0, withhold = n
+        p(plan) = combine(check_probabilities(scenario, plan, levels, works))[0]
+        return as_withhold if p(as_withhold) < p(as_edit) else as_edit
     """
     n = int(layout.get("edit", 0))
     base = {t: int(layout.get(t, 0)) for t in ALL_TRICK_IDS}
@@ -187,14 +251,27 @@ def resolve(scenario, layout, levels, works=None):
 def detect(scenario, layout, levels, works=None):
     """Full result for a hiding plan: overall chance, each check's chance, what it exposes, and what nothing sees.
 
+    Args:
+        scenario (str), layout (dict[str, int]), levels (dict[str, int]), works (list[str] | None).
+    Returns:
+        dict with keys:
+            "any" (float), "proven" (float), "miss" (float),
+            "parts" (list of dicts: check, label, p, suspicion, exposes), sorted most likely first,
+            "unseen" (list of trick ids no check except insiders exposes),
+            "log_variant" (str "edit" / "withhold", or None).
+    Uses: resolve(), check_probabilities(), combine(), label(), exposes(), sorted() with a key.
+
     Pseudocode:
-        layout = resolve(...)                          (pick the edit or withhold form)
-        chances = check_probabilities(...)
-        overall, proven = combine(chances)
-        parts = one entry per check, sorted from most to least likely to catch the plan
-        for each part: part.exposes = the tricks that check could catch on its own (exposes())
-        unseen = tricks in the plan that no check except insiders exposes
-        return overall, proven, chance of slipping through, parts, unseen, and which log form was used
+        layout = resolve(scenario, layout, levels, works)
+        probs = check_probabilities(scenario, layout, levels, works)   # dict check -> p
+        any_, proven = combine(probs)
+        parts = sorted(list of {check, label(check, layout), p, suspicion = (check == "intel")},
+                       key = -p)                       # highest chance first
+        for each part: part["exposes"] = exposes(scenario, layout, levels, works, part["check"])
+        tech = set of tricks exposed by any check other than insiders      # set for fast look-up
+        unseen = [trick for each trick in the plan if trick not in tech]   # list comprehension
+        variant = "withhold" if withhold chips, "edit" if edit chips, else None
+        return {"any": any_, "proven": proven, "miss": 1 - any_, "parts": parts, "unseen": unseen, "log_variant": variant}
     """
     layout = resolve(scenario, layout, levels, works)
     probs = check_probabilities(scenario, layout, levels, works)
@@ -215,11 +292,20 @@ def detect(scenario, layout, levels, works=None):
 def exposes(scenario, layout, levels, works, cid):
     """Which of the plan's tricks a single check could catch on its own.
 
+    Args:
+        scenario (str), layout (dict[str, int]), levels (dict[str, int]), works (list[str] | None),
+        cid (str): the check id.
+    Returns:
+        list[str]: visible trick ids, in game order.
+    Uses: check_probabilities().
+
     Pseudocode:
-        for each trick in the plan:
-            if check_probabilities(this trick's chips alone)[check] > 0:
-                add it (counting "withhold" as "tamper with or withhold logs")
-        return them in game order
+        out = []                                          # list, no duplicates
+        for each trick t with chips in layout:
+            if check_probabilities(scenario, {t: layout[t]}, levels, works).get(cid, 0) > 0:
+                v = "edit" if t == "withhold" else t     # report both log forms as one trick
+                if v not in out: out.append(v)
+        return [t for t in TRICK_IDS if t in out]         # keep the game's order
     """
     out = []
     for t in ALL_TRICK_IDS:
@@ -234,17 +320,23 @@ def exposes(scenario, layout, levels, works, cid):
 def all_layouts():
     """Every way to spread the 5 hidden chips across the 6 tricks (252 plans), computed once.
 
+    Returns:
+        tuple[dict[str, int], ...]: each dict is one plan; a tuple so it can be cached.
+    Uses: functools.lru_cache (stores the answer after the first call), recursion via rec().
+
     Pseudocode:
-        rec(trick i, chips left, plan so far):
-            if i is the last trick: give it all the chips left and save the plan
-            else: for k = 0 .. chips left: rec(i + 1, chips left - k, plan with k chips on trick i)
-        rec(first trick, 5, empty plan)
-        return all saved plans
+        out = []                                          # list of plans
+        rec(i, left, cur):                                # trick index (int), chips left (int), plan so far (dict)
+            if i is the last trick: append {**cur, last trick: left} to out; return
+            for k in range(left + 1):                     # 0 .. left chips on trick i
+                rec(i + 1, left - k, {**cur, trick i: k})
+        rec(0, 5, {})
+        return tuple(out)
     """
     out = []
 
     def rec(i, left, cur):
-        """Recursive helper for all_layouts: place chips on trick i, then the rest on later tricks."""
+        """Recursive helper for all_layouts(): put k chips (0..left) on trick i, then recurse on the rest."""
         if i == len(TRICK_IDS) - 1:
             out.append({**cur, TRICK_IDS[i]: left})
             return
@@ -261,15 +353,21 @@ ORDER = ["hidden", "relocate", "cloud", "unreg", "edit", "split"]
 def best_plan(scenario, levels, works=None):
     """The adaptive Developer: the hiding plan a regulator's setup is least likely to catch.
 
+    Args:
+        scenario (str), levels (dict[str, int]), works (list[str] | None).
+    Returns:
+        dict[str, int]: the chosen plan.
+    Uses: all_layouts(), detect(), min() with a key function, ORDER (list of trick ids for tie-breaks).
+
     Pseudocode:
-        for each of the 252 plans:
-            score = (overall chance of being caught,
-                     number of tricks used,           (tie-break: fewer tricks)
-                     position of its first trick in ORDER)
-        return the plan with the lowest score
+        key(plan) = tuple (
+            round(detect(scenario, plan, levels, works)["any"], 9),   # chance of being caught
+            number of tricks the plan uses,                         # tie-break: fewer tricks
+            smallest ORDER.index() among the tricks it uses)        # tie-break: fixed trick order
+        return min(all_layouts(), key=key)              # tuples compare element by element
     """
     def key(layout):
-        """Sort key for best_plan: (chance of being caught, tricks used, position of first trick in ORDER)."""
+        """Sort key for best_plan(): a tuple (chance of being caught, tricks used, position of first trick in ORDER)."""
         any_ = detect(scenario, layout, levels, works)["any"]
         used = [t for t in TRICK_IDS if layout.get(t)]
         first = min(ORDER.index(t) for t in used)
@@ -283,9 +381,17 @@ def best_plan(scenario, levels, works=None):
 def level_of(cid, coins):
     """How many steps of a check a number of coins buys.
 
+    Args:
+        cid (str): the check id.
+        coins (int): coins placed on it.
+    Returns:
+        int: the step, 0-3.
+    Uses: content.CHECK (dict: check id -> dict with "dev" and "coins" costs).
+
     Pseudocode:
-        if coins < the check's development cost: return 0
-        return min(3, (coins - development cost) // coins per step)
+        c = CHECK[cid]
+        if coins < c["dev"]: return 0                     # development not yet paid
+        return min(3, (coins - c["dev"]) // c["coins"])   # // is whole-number division
     """
     c = CHECK[cid]
     if coins < c["dev"]:
@@ -294,10 +400,12 @@ def level_of(cid, coins):
 
 
 def max_coins(cid):
-    """The most coins a check can take (development cost plus all 3 steps).
+    """The most coins a check can take.
 
-    Pseudocode:
-        return development cost + 3 * coins per step
+    Args:
+        cid (str).
+    Returns:
+        int: development cost + 3 * coins per step.
     """
     c = CHECK[cid]
     return c["dev"] + 3 * c["coins"]
@@ -306,8 +414,14 @@ def max_coins(cid):
 def levels_from_coins(coins):
     """Turn a coin allocation into the step each check reaches.
 
+    Args:
+        coins (dict[str, int]): coins on each check.
+    Returns:
+        dict[str, int]: {check id: step} for every check.
+    Uses: level_of().
+
     Pseudocode:
-        return {check: level_of(check, coins on that check)} for every check
+        return {cid: level_of(cid, int(coins.get(cid, 0))) for cid in CHECK_IDS}   # dict comprehension
     """
     return {cid: level_of(cid, int(coins.get(cid, 0))) for cid in CHECK_IDS}
 
@@ -315,10 +429,15 @@ def levels_from_coins(coins):
 def step_keys(cid, scenario="dom"):
     """Permission keys each of a check's 3 steps costs.
 
+    Args:
+        cid (str), scenario (str, default "dom").
+    Returns:
+        list[int]: three key costs, one per step.
+
     Pseudocode:
-        if international and the check has its own key costs (the registry's first step needs none):
-            return those
-        return [the check's key cost] * 3
+        c = CHECK[cid]
+        if scenario == "int" and c has an "intl" dict with "step_keys": return that list   # e.g. [0, 2, 2]
+        return [c["keys"]] * 3                            # the same cost for every step
     """
     c = CHECK[cid]
     if scenario == "int" and c.get("intl", {}).get("step_keys"):
@@ -327,28 +446,42 @@ def step_keys(cid, scenario="dom"):
 
 
 def keys_used(coins, scenario="dom"):
-    """Total permission keys an allocation uses.
+    """Total permission keys a coin allocation uses.
+
+    Args:
+        coins (dict[str, int]), scenario (str).
+    Returns:
+        int: keys used.
+    Uses: step_keys(), level_of().
 
     Pseudocode:
         total = 0
-        for each check:
-            total += keys for each step that check's coins switch on
+        for each check id:
+            steps_on = level_of(check, coins on it)
+            total += sum(step_keys(check, scenario)[:steps_on])   # list slice: the switched-on steps
         return total
     """
     return sum(sum(step_keys(cid, scenario)[:level_of(cid, int(coins.get(cid, 0)))]) for cid in CHECK_IDS)
 
 
 def validate_coins(scenario, coins):
-    """Check a regulator's coin allocation against the rules; return an error message or None.
+    """Check a regulator's coin allocation against the rules.
+
+    Args:
+        scenario (str), coins (dict[str, int]).
+    Returns:
+        str | None: an error message, or None if the allocation is allowed.
+    Uses: max_coins(), keys_used(), params.SCENARIOS (budget and keys).
 
     Pseudocode:
-        for each check in the allocation:
-            unknown check -> error
-            negative coins, or more than max_coins -> error
-            spies funded outside the international game -> error
-        more coins than the budget -> error
-        more permission keys than the treaty allows -> error
-        otherwise return None
+        s = params.SCENARIOS[scenario]
+        for each (check, v) in coins.items():
+            if check is not in CHECK: return "Unknown check"
+            if v < 0 or v > max_coins(check): return "cannot take v coins"
+            if check is "intel" and the scenario has no spies and v > 0: return "Spies are only available ..."
+        if sum(coins.values()) > s["coins"]: return "more coins than you have"
+        if s["keys"] is not None and keys_used(coins, scenario) > s["keys"]: return "more permission keys ..."
+        return None
     """
     s = P.SCENARIOS[scenario]
     for cid, v in coins.items():
@@ -382,16 +515,21 @@ HOW = {
 def catch_map(scenario):
     """Which checks can catch each trick at all, with every check fully switched on.
 
+    Args:
+        scenario (str).
+    Returns:
+        dict[str, list[str]]: {trick id: [check ids that can catch it]}.
+    Uses: check_probabilities(), any().
+
     Pseudocode:
-        full = every check at step 3
-        for each trick:
-            forms = both forms for the log trick (edit and withhold), else the trick itself
-            list the checks with a chance above 0 against any form, using check_probabilities
-        return {trick: [checks]}
+        full = {check: 3 for every check}                 # every check at its top step
+        catches(t, c) = True if any form of trick t gives check c a chance above 0
+                        (the log trick is tried as {"edit": 2} and {"withhold": 2})
+        return {t: [c for c in CHECK_IDS if catches(t, c)] for t in TRICK_IDS}
     """
     full = {cid: 3 for cid in CHECK_IDS}
     def catches(t, c):
-        """Helper for catch_map: can this check catch this trick in any form?"""
+        """Helper for catch_map(): True if check c has any chance against any form of trick t."""
         lays = [{"edit": 2}, {"withhold": 2}] if t == "edit" else [{t: 2}]   # the log trick has two variants
         return any(check_probabilities(scenario, lay, full).get(c, 0) > 0 for lay in lays)
     return {t: [c for c in CHECK_IDS if catches(t, c)] for t in TRICK_IDS}

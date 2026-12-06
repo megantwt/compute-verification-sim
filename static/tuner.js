@@ -138,11 +138,13 @@
   }
 
   /* Apply a look to the page.
+   * @param {Object} state  {vars: {cssVar: value}, fonts: {slot: name}, options: {name: value}}
+   * Uses: root.style.setProperty(), loadFont(), root.dataset.
    *
    * Pseudocode:
-   *   write every design variable onto <html> as a CSS variable
-   *   set the font variables (loading the fonts if needed)
-   *   set each option (title animation, cursor glow, ...) as a data- attribute on <html>
+   *   for each (name, value) in state.vars: set the CSS variable on <html>
+   *   for each font slot: loadFont(name); set its CSS variable to the font stack
+   *   for each option: set data-<option> on <html> (e.g. data-hero="scan")
    */
   function apply(state) {
     Object.keys(BASE).forEach(id => {
@@ -170,7 +172,10 @@
   // ---- Build the panel ----
   /* Escape text for safe use in HTML. */
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  /* Build one panel control: a slider with a number box, or a drop-down for an option. */
+  /* Build one panel control.
+   * @param {Array} spec  [id, label, min, max, step, unit, hint]; ids starting 'opt:' are drop-downs
+   * @returns {string}  HTML for a slider with a number box, or a <select>
+   */
   function control([id, label, min, max, step, unit, hint]) {
     if (id.startsWith('font:')) {
       const slot = id.slice(5);
@@ -283,12 +288,15 @@
     } catch (e) { flash(e.message || 'Saving failed.'); }
   };
 
-  /* Save the look to static/theme.json through the app (POST /__tuner/theme).
+  /* Save the look to static/theme.json through the app.
+   * @param {Object} data  the look (from payload())
+   * @returns {Promise<string>}  a message saying where it was saved
+   * Uses: fetch('POST /__tuner/theme'), res.json().
    *
    * Pseudocode:
-   *   send the look as JSON
-   *   if the reply is not ok: throw an error
-   *   return where it was saved
+   *   res = await fetch(..., JSON.stringify(data)); d = await res.json()
+   *   if !d.ok: throw an error
+   *   return 'Saved to ' + d.path
    */
   async function saveToServer(data) {
     let d;

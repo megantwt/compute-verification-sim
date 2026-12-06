@@ -2,7 +2,10 @@
 // Detection numbers come from the Flask API (sim/ package).
 
 const ICON_CHIP = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>';
-/* Colour for a check (checks are no longer colour-coded, so always the text colour). */
+/* Colour for a check. Checks are no longer colour-coded, so this always returns the text colour.
+ * @param {Object} m  a check object
+ * @returns {string}  the CSS colour 'var(--txt)'
+ */
 const CC = m => 'var(--txt)';   // checks are no longer colour-coded
 
 let C = null;
@@ -10,13 +13,15 @@ let st = {sc: 'dom', stage: 'brief', lay: {}, red: null, coins: {}, last: null, 
           err: '', busy: false, drag: null, hideMission: {}, per: {}};
 // Which scenario each stage plays: the international stage is State B checking State A.
 const STAGE_SC = {brief: 'dom', red: 'dom', res: 'dom', blue: 'dom', intro: 'int', iblue: 'int'};
-/* Switch scenario ("dom" local or "int" international), keeping each scenario's regulator work separate.
+/* Switch scenario, keeping each scenario's regulator work separate.
+ * @param {string} sc  'dom' (local) or 'int' (international)
+ * Uses: the global state object st, st.per (object keyed by scenario), Object.assign().
  *
  * Pseudocode:
- *   if sc is empty or already current: do nothing
- *   save this scenario's coins, last audit, rounds and debrief table into st.per
- *   set st.sc = sc
- *   restore that scenario's saved work (or start empty)
+ *   if sc is empty or already the current scenario: return
+ *   st.per[st.sc] = {coins, last, hist, cov}     // save this scenario's work (object)
+ *   st.sc = sc
+ *   copy st.per[sc] back into st, or empty values {coins: {}, last: null, hist: [], cov: null}
  */
 function useSc(sc) {
   if (!sc || st.sc === sc) return;
@@ -25,33 +30,53 @@ function useSc(sc) {
   Object.assign(st, st.per[sc] || {coins: {}, last: null, hist: [], cov: null});
 }
 
-/* Shorthand for document.getElementById. */
+/* Shorthand for document.getElementById.
+ * @param {string} id
+ * @returns {HTMLElement|null}
+ */
 const $ = id => document.getElementById(id);
 // Detection is never shown as a number: five bands, each with a picture (a gauge for the headline, a five-step bar elsewhere).
 const BANDS = ['Very unlikely', 'Unlikely', 'Even chance', 'Likely', 'Very likely'];
 const BAND_COL = ['#F09595', '#FAC775', '#B4B2A9', '#C0DD97', '#97C459'];
-/* Turn a probability into one of 5 bands: 0 Very unlikely (<15%), 1 Unlikely (<35%), 2 Even chance (<65%), 3 Likely (<85%), 4 Very likely. */
+/* Turn a probability into a band number.
+ * @param {number} p  probability 0-1
+ * @returns {number}  0 Very unlikely (<.15), 1 Unlikely (<.35), 2 Even chance (<.65), 3 Likely (<.85), 4 Very likely
+ * Uses: nested ternary (a ? b : c) operators.
+ */
 const bandOf = p => p < .15 ? 0 : p < .35 ? 1 : p < .65 ? 2 : p < .85 ? 3 : 4;
-/* The band name for a probability, followed by a tail such as "to catch" (e.g. "Likely to catch"). */
+/* The band name for a probability plus a tail, e.g. 'Likely to catch'.
+ * @param {number} p
+ * @param {string} [tail='to catch']
+ * @returns {string}
+ * Uses: bandOf(), the BANDS array (5 strings), a template literal.
+ */
 const bandWord = (p, tail = 'to catch') => `${BANDS[bandOf(p)]}${tail ? ' ' + tail : ''}`;
 /* Draw the five-step bar for a probability.
+ * @param {number} p  probability 0-1
+ * @param {boolean} [small]  smaller version
+ * @returns {string}  HTML
+ * Uses: bandOf(), BANDS and BAND_COL arrays, Array.map() and join().
  *
  * Pseudocode:
  *   b = bandOf(p)
- *   draw 5 small blocks; blocks 0..b get the band's colour, the rest stay grey
- *   return the HTML
+ *   for each of the 5 bands i: a block coloured BAND_COL[b] if i <= b, else grey
+ *   return the blocks inside a <span> with an aria-label for screen readers
  */
 function bar5(p, small) {
   const b = bandOf(p), sz = small ? 'b5 sm' : 'b5';
   return `<span class="${sz}" role="img" aria-label="${BANDS[b]}">${BANDS.map((_, i) => `<i style="background:${i <= b ? BAND_COL[b] : 'var(--line-ui, var(--line))'}"></i>`).join('')}</span>`;
 }
 /* Draw the semicircle gauge for a probability.
+ * @param {number} p  probability 0-1
+ * @param {number} [w=170]  width in pixels
+ * @returns {string}  SVG markup
+ * Uses: bandOf(), Math.cos/Math.sin to place arcs and the needle, BAND_COL.
  *
  * Pseudocode:
  *   b = bandOf(p)
- *   draw 5 arcs, one per band, with band b fully opaque and the others faded
- *   draw a needle pointing at the middle of arc b
- *   return the SVG
+ *   arc(i) = an SVG path for band i's fifth of the semicircle, fully opaque if i == b else faded
+ *   needle angle = middle of band b; end point from cos/sin
+ *   return <svg> with the 5 arcs, the needle line and a centre dot
  */
 function gauge(p, w = 170) {
   const b = bandOf(p), cx = 85, cy = 90, R = 65, seg = Math.PI / 5;
@@ -61,25 +86,46 @@ function gauge(p, w = 170) {
   return `<svg class="gauge" width="${w}" height="${w * 100 / 170}" viewBox="0 0 170 100" role="img" aria-label="${BANDS[b]} to catch"><g fill="none" stroke-width="14">${[0, 1, 2, 3, 4].map(arc).join('')}</g>
     <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="var(--txt)" stroke-width="2.5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="5" fill="var(--txt)"/></svg>`;
 }
-/* Escape text so it can be placed safely inside HTML (& < > "). */
+/* Escape text for safe use inside HTML.
+ * @param {*} s
+ * @returns {string}  & < > " replaced with HTML entities (String.replace with a regular expression)
+ */
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]));
-/* The current scenario's wording and rules combined (names, coins, keys, spies, ...). */
+/* The current scenario's wording and rules in one object.
+ * @returns {Object}  {...C.scenarios[st.sc], ...C.rules[st.sc]} (object spread merges the two)
+ */
 const S = () => ({...C.scenarios[st.sc], ...C.rules[st.sc]});
-/* Use a check's international version (wording, steps, key costs) when on the international page. */
+/* Use a check's international version (wording, steps, key costs) on the international page.
+ * @param {Object} m  a check object
+ * @returns {Object}  {...m, ...m.intl} internationally if the check has an intl object, else m
+ */
 const mx = m => (m && st.sc === 'int' && m.intl ? {...m, ...m.intl} : m);
-/* The checks available in the current scenario (intelligence only internationally), in their right version. */
+/* The checks available in the current scenario, in their right version.
+ * @returns {Object[]}  array of check objects (Array.filter() then Array.map(mx))
+ */
 const checks = () => C.checks.filter(m => !m.intl_only || S().spies).map(mx);
-/* Look up one check by id, in its right version for the current scenario. */
+/* Look up one check by id, in its right version.
+ * @param {string} id
+ * @returns {Object}  check object (Array.find() then mx())
+ */
 const M = id => mx(C.checks.find(m => m.id === id));
-/* Permission keys one step of a check costs. */
+/* Permission keys one step of a check costs.
+ * @param {Object} m  a check object
+ * @param {number} step  1-3
+ * @returns {number}  m.step_keys[step - 1] if the check has a per-step array, else m.keys
+ */
 const stepKeys = (m, step) => (m.step_keys ? m.step_keys[step - 1] : m.keys);
 
 /* POST to the Flask API and return its JSON.
+ * @param {string} path  e.g. '/api/prover'
+ * @param {Object} payload  data to send
+ * @returns {Promise<Object>}  the parsed JSON reply
+ * Uses: fetch(), JSON.stringify(), res.json(), async/await.
  *
  * Pseudocode:
- *   send {scenario, ...payload} as JSON to path
- *   data = the JSON reply
- *   if the reply is an error: throw its message
+ *   res = await fetch(path, POST, body = JSON of {scenario: st.sc, ...payload})
+ *   data = await res.json()
+ *   if !res.ok: throw new Error(data.error)
  *   return data
  */
 async function api(path, payload) {
@@ -91,31 +137,56 @@ async function api(path, payload) {
 }
 
 /* How many steps a number of coins buys for a check (same rule as sim/estimate.py level_of).
+ * @param {string} id  check id
+ * @param {number} c  coins on it
+ * @returns {number}  step 0-3
+ * Uses: M(), Math.min(), Math.floor().
  *
  * Pseudocode:
- *   if coins < development cost: return 0
- *   return min(3, floor((coins - development cost) / coins per step))
+ *   m = M(id)
+ *   return c < m.dev ? 0 : min(3, floor((c - m.dev) / m.coins))
  */
 const levelOf = (id, c) => { const m = M(id); return c < m.dev ? 0 : Math.min(3, Math.floor((c - m.dev) / m.coins)); };
-/* The most coins a check can take: development cost + 3 steps. */
+/* The most coins a check can take.
+ * @param {Object} m
+ * @returns {number}  m.dev + 3 * m.coins
+ */
 const maxCoins = m => m.dev + 3 * m.coins;
-/* Total coins the regulator has placed. */
+/* Total coins the regulator has placed.
+ * @returns {number}  sum of Object.values(st.coins) using Array.reduce()
+ */
 const spent = () => Object.values(st.coins).reduce((a, b) => a + b, 0);
-/* Total permission keys a coin allocation uses (sum of each switched-on step's key cost). */
-const keysUsed = co => checks().reduce((s, m) => { let k = 0; for (let i = 1; i <= levelOf(m.id, co[m.id] || 0); i++) k += stepKeys(m, i); return s + k; }, 0);
-/* How many of the 5 hidden chips the Developer has placed. */
-const placed = () => C.tricks.reduce((s, t) => s + (st.lay[t.id] || 0), 0);
-/* Describe a hiding plan in words, e.g. "2 chips via split the run + 3 chips via hidden data centre". */
-const layTxt = l => C.tricks.filter(t => l[t.id]).map(t => `${l[t.id]} chip${l[t.id] > 1 ? 's' : ''} via ${t.name.toLowerCase()}`).join(' + ');
-
-/* Go to a stage of the game (brief, red, res, blue, intro, iblue, debrief).
+/* Total permission keys a coin allocation uses.
+ * @param {Object} co  {check id: coins}
+ * @returns {number}
+ * Uses: checks(), levelOf(), stepKeys(), Array.reduce() as a running total.
  *
  * Pseudocode:
- *   change = switch to the stage's scenario, remember the last regulator scenario,
- *            set the stage, clear errors, redraw, scroll to the top
- *   if moving into or out of the briefing and animations are on: run change inside a view transition
- *   else: run change
- *   if going to the debrief: load its table
+ *   total = 0
+ *   for each check m: for step 1 .. levelOf(m.id, coins): total += stepKeys(m, step)
+ *   return total
+ */
+const keysUsed = co => checks().reduce((s, m) => { let k = 0; for (let i = 1; i <= levelOf(m.id, co[m.id] || 0); i++) k += stepKeys(m, i); return s + k; }, 0);
+/* How many of the 5 hidden chips have been placed.
+ * @returns {number}  sum of st.lay[trick] over C.tricks (Array.reduce)
+ */
+const placed = () => C.tricks.reduce((s, t) => s + (st.lay[t.id] || 0), 0);
+/* Describe a hiding plan in words.
+ * @param {Object} l  {trick id: chips}
+ * @returns {string}  e.g. '2 chips via split the run + 3 chips via hidden data centre' (filter, map, join)
+ */
+const layTxt = l => C.tricks.filter(t => l[t.id]).map(t => `${l[t.id]} chip${l[t.id] > 1 ? 's' : ''} via ${t.name.toLowerCase()}`).join(' + ');
+
+/* Go to a stage of the game.
+ * @param {string} s  'brief', 'red', 'res', 'blue', 'intro', 'iblue' or 'debrief'
+ * Uses: useSc(), render(), STAGE_SC (object: stage -> scenario), document.startViewTransition(), loadCoverage().
+ *
+ * Pseudocode:
+ *   change() = { useSc(STAGE_SC[s]); remember the last regulator scenario; st.stage = s; clear errors;
+ *                render(); scroll to the top }
+ *   if moving into or out of the briefing and animations are on: document.startViewTransition(change)
+ *   else: change()
+ *   if s == 'debrief': loadCoverage()
  */
 function go(s) {
   const change = () => { useSc(STAGE_SC[s]); if (['res', 'blue', 'intro', 'iblue'].includes(s)) st.lastReg = STAGE_SC[s]; st.stage = s; st.err = ''; render(); window.scrollTo(0, 0); };
@@ -124,45 +195,62 @@ function go(s) {
   if (s === 'debrief') loadCoverage();
 }
 /* Switch the debrief between Local and International.
- *
- * Pseudocode:
- *   useSc(s); clear errors; redraw
- *   if on the debrief: reload its table for that scenario
+ * @param {string} s  'dom' or 'int'
+ * Uses: useSc(), render(), loadCoverage().
  */
 function setSc(s) { useSc(s); st.err = ''; render(); if (st.stage === 'debrief') loadCoverage(); }
-/* Show or hide the mission card on the current stage. */
+/* Show or hide the mission card on the current stage (flips a boolean in st.hideMission, then render()). */
 function toggleMission() { st.hideMission[st.stage] = !st.hideMission[st.stage]; render(); }
 
-/* After the chip plan changes: forget the old inspection result and redraw. */
+/* After the chip plan changes: clear the old inspection result (st.red = null) and render(). */
 function changeChips() { st.red = null; st.err = ''; render(); }
 /* Put one more chip on a trick.
+ * @param {string} id  trick id
+ * Uses: placed(), changeChips().
  *
  * Pseudocode:
- *   if all 5 chips are placed: show an error and stop
- *   st.lay[trick] += 1
+ *   if placed() >= 5: st.err = 'All 5 chips are placed ...'; render(); return
+ *   st.lay[id] = (st.lay[id] || 0) + 1        // st.lay is an object used as a counter per trick
  *   changeChips()
  */
 function addChip(id) {
   if (placed() >= C.hidden_chips) { st.err = 'All 5 chips are placed. Tap a placed chip to take it back first.'; render(); return; }
   st.lay[id] = (st.lay[id] || 0) + 1; changeChips();
 }
-/* Take one chip off a trick (if it has any). */
+/* Take one chip off a trick, if it has any.
+ * @param {string} id  trick id
+ * Uses: changeChips().
+ */
 function remChip(id) { if (st.lay[id]) { st.lay[id]--; changeChips(); } }
-/* Start dragging a chip or coin: remember what is dragged and from where. */
+/* Start dragging a chip or coin.
+ * @param {DragEvent} ev
+ * @param {string} kind  'chip' or 'coin'
+ * @param {string} from  where it came from ('tray' or a trick id)
+ * Uses: st.drag (object), ev.dataTransfer.setData(), classList.add().
+ */
 function dStart(ev, kind, from) { st.drag = {kind, from}; ev.dataTransfer.setData('text/plain', kind); document.documentElement.classList.add('dragging-' + kind); }
 addEventListener('dragend', () => document.documentElement.classList.remove('dragging-chip', 'dragging-coin'));
 addEventListener('drop', () => document.documentElement.classList.remove('dragging-chip', 'dragging-coin'));
-/* While dragging over a drop zone: allow the drop and highlight the zone. */
+/* While dragging over a drop zone: allow the drop (ev.preventDefault()) and highlight the zone.
+ * @param {DragEvent} ev
+ * @param {HTMLElement} el
+ */
 function dOver(ev, el) { ev.preventDefault(); el.classList.add('over'); }
-/* When a drag leaves a drop zone: remove the highlight. */
+/* When a drag leaves a drop zone, remove its highlight.
+ * @param {HTMLElement} el
+ */
 function dLeave(el) { el.classList.remove('over'); }
 /* Drop a dragged chip onto a trick or back onto the tray.
+ * @param {DragEvent} ev
+ * @param {string} to  'tray' or a trick id
+ * Uses: placed(), changeChips(), render().
  *
  * Pseudocode:
- *   if nothing valid is being dragged, or it is dropped where it came from: redraw and stop
- *   if it came from a trick: take it off that trick
- *   else if all 5 are already placed: stop
- *   if dropped on a trick: add it there
+ *   d = st.drag; st.drag = null
+ *   if d is missing, not a chip, or dropped where it came from: render(); return
+ *   if d.from is a trick: st.lay[d.from] -= 1      // take it off the old trick
+ *   else if 5 chips are already placed: render(); return
+ *   if to is a trick: st.lay[to] += 1
  *   changeChips()
  */
 function dDropChip(ev, to) {
@@ -174,12 +262,14 @@ function dDropChip(ev, to) {
   changeChips();
 }
 /* Face the inspection: send the Developer's plan to the server.
+ * Uses: placed(), api('/api/prover'), render(), async/await with try/catch.
  *
  * Pseudocode:
- *   if fewer than 5 chips are placed: show an error and stop
- *   show "running"
- *   st.red = POST /api/prover with the plan (or the error message)
- *   redraw with the result
+ *   if placed() < 5: st.err = 'Place all 5 chips first ...'; render(); return
+ *   st.busy = true; render()                       // shows 'Running 300 simulated audits...'
+ *   try: st.red = await api('/api/prover', {layout: st.lay})   // result object
+ *   catch e: st.err = e.message
+ *   st.busy = false; render()
  */
 async function runRed() {
   if (placed() < C.hidden_chips) { st.err = `Place all 5 chips first (${placed()} of 5 placed).`; render(); return; }
@@ -188,15 +278,23 @@ async function runRed() {
   st.busy = false; render();
 }
 
-/* Drop a dragged coin onto a check (adds one coin to it). */
+/* Drop a dragged coin onto a check.
+ * @param {DragEvent} ev
+ * @param {string} id  check id
+ * Uses: addCoin(), render().
+ */
 function dDropCoin(ev, id) { ev.preventDefault(); const d = st.drag; st.drag = null; if (d && d.kind === 'coin') addCoin(id); else render(); }
 /* Add one coin to a check, if the rules allow.
+ * @param {string} id  check id
+ * Uses: M(), S(), maxCoins(), spent(), keysUsed(), render().
  *
  * Pseudocode:
- *   if the check is at its top step: error
- *   if no coins are left: error
- *   if internationally the next step needs more permission keys than are left: explain why and stop
- *   otherwise: coins[check] += 1 and redraw
+ *   c = st.coins[id] || 0                           // st.coins is an object of counters per check
+ *   if c >= maxCoins(check): error 'already at its top step'; return
+ *   if spent() >= budget: error 'You have no coins left ...'; return
+ *   next = {...st.coins, [id]: c + 1}               // a copy with one more coin (object spread)
+ *   if keys are limited and keysUsed(next) > keys: explain the treaty limit; return
+ *   st.coins = next; render()
  */
 function addCoin(id) {
   const m = M(id), s = S(); st.err = ''; const c = st.coins[id] || 0;
@@ -209,16 +307,21 @@ function addCoin(id) {
   }
   st.coins = next; render();
 }
-/* Take one coin back from a check. */
+/* Take one coin back from a check (decrements st.coins[id]), then render().
+ * @param {string} id  check id
+ */
 function remCoin(id) { if (st.coins[id]) { st.coins[id]--; st.err = ''; render(); } }
 /* Run the regulator's audit.
+ * Uses: checks(), levelOf(), api('/api/verifier'), render(), st.hist (array of rounds).
  *
  * Pseudocode:
- *   if no check has a full step: show an error and stop
- *   show "running"
- *   st.last = POST /api/verifier with the coins
- *   add this round to the round history
- *   redraw with the result
+ *   if no check has a full step: st.err = 'No check is switched on yet ...'; render(); return
+ *   st.busy = true; render()
+ *   try:
+ *       st.last = await api('/api/verifier', {coins: st.coins})          // result object
+ *       st.hist.push({est, layout, why, singles} from st.last)             // keep this round
+ *   catch e: st.err = e.message
+ *   st.busy = false; render()
  */
 async function runBlue() {
   if (!checks().some(m => levelOf(m.id, st.coins[m.id] || 0))) { st.err = 'No check is switched on yet. Fill at least one step completely.'; render(); return; }
@@ -231,10 +334,12 @@ async function runBlue() {
 }
 
 /* Load the debrief table for the current scenario.
+ * Uses: api('/api/coverage'), render().
  *
  * Pseudocode:
- *   st.cov = POST /api/coverage (with the last audit's steps and working checks, if any)
- *   redraw
+ *   try: st.cov = await api('/api/coverage', {levels, works} from st.last, or {} if no audit yet)
+ *   catch e: st.err = e.message
+ *   render()
  */
 async function loadCoverage() {
   try { st.cov = await api('/api/coverage', st.last ? {levels: st.last.levels, works: st.last.works} : {}); render(); }
@@ -242,22 +347,47 @@ async function loadCoverage() {
 }
 
 // Shared pieces --------------------------------------------------------------
-/* The current error message as HTML (empty if there is none). */
+/* The current error message as HTML.
+ * @returns {string}  '<div class="err">...</div>', or '' if st.err is empty
+ */
 const err = () => st.err ? `<div class="err">${esc(st.err)}</div>` : '';
-/* Draw one draggable chip; chips placed on a trick can be tapped to take them back. */
+/* Draw one draggable chip.
+ * @param {string} f  where the chip sits: 'tray' or a trick id
+ * @returns {string}  HTML; chips on a trick can be tapped to remove them (remChip)
+ */
 const chipI = f => `<span class="chip" draggable="true" ondragstart="dStart(event,'chip','${f}')" ${f !== 'tray' ? `onclick="event.stopPropagation();remChip('${f}')" title="Tap to take back"` : ''}>${ICON_CHIP}</span>`;
 
 
-/* Draw the mission card: numbered steps and a glowing goal, or a one-line summary when hidden. */
+/* Draw the mission card.
+ * @param {string} colour  CSS colour (kept for older calls)
+ * @param {string[]} steps  numbered steps (HTML strings)
+ * @param {string} goal  the goal sentence
+ * @param {string} short  one-line summary shown when the card is hidden
+ * @returns {string}  HTML
+ *
+ * Pseudocode:
+ *   if st.hideMission[st.stage]: return a one-line card with a Show button
+ *   return the card: 'Mission' tag, Hide button, <ol> of steps, glowing goal box (first letter capitalised)
+ */
 function mission(colour, steps, goal, short) {
   if (st.hideMission[st.stage]) return `<div class="pnl mission" ><div class="hd"><span class="m-tag">Mission</span><span class="dim small">${short}</span><button onclick="toggleMission()">Show</button></div></div>`;
   return `<div class="pnl mission" ><div class="hd"><span class="m-tag">Mission</span><button onclick="toggleMission()">Hide</button></div>
     <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol><div class="goal"><span class="g-lab">Goal</span>${goal.charAt(0).toUpperCase() + goal.slice(1)}</div></div>`;
 }
 
-/* Draw a module number badge. */
+/* Draw a module number badge.
+ * @param {number} n
+ * @returns {string}  HTML
+ */
 function num(n) { return `<span class="mod-n">${n}</span>`; }
-/* Draw a pre-briefing mission card: title, text, numbered modules to read, and how you win. */
+/* Draw a pre-briefing mission card.
+ * @param {string} colour, label, title, text  wording (strings)
+ * @param {string[]} mods  modules to read (HTML strings)
+ * @param {string} goal  how you win
+ * @param {string} [ill]  optional illustration (SVG string)
+ * @returns {string}  HTML
+ * Uses: num(), Array.map() for the module list.
+ */
 function brief(colour, label, title, text, mods, goal, ill) {
   const hd = `<div class="hd"><span class="m-tag">${label}</span><button onclick="toggleMission()">${st.hideMission[st.stage] ? 'Show' : 'Hide'}</button></div>`;
   if (st.hideMission[st.stage]) return `<div class="pnl mission">${hd}</div>`;
@@ -268,10 +398,17 @@ function brief(colour, label, title, text, mods, goal, ill) {
     <div class="goal"><span class="g-lab">How you win</span>${goal.charAt(0).toUpperCase() + goal.slice(1)}</div></div>`;
 }
 
-/* A small "Today" badge for checks usable today (nothing for checks that still need R&D). */
+/* A 'Today' badge for checks usable today (nothing for checks that still need R&D).
+ * @param {Object} m  a check object
+ * @returns {string}  HTML or ''
+ */
 function readiness(m) { if (m.ready !== 'today') return ''; const r = C.readiness[m.ready]; return `<span class="rd r-${m.ready}" title="${esc(m.ready_note)}"><i></i>${r.label}</span>`; }
 
-/* Draw an inspection result: the Developer's view (who = 'p') or the Regulator's. */
+/* Draw an inspection result.
+ * @param {Object} res  the API result object (from /api/prover or /api/verifier)
+ * @param {string} [who]  'p' for the Developer's view, otherwise the Regulator's
+ * @returns {string}  HTML from caughtList() or catchList()
+ */
 function outcome(res, who) {
   if (who === 'p') return caughtList(res);
   return catchList(res);
@@ -281,19 +418,24 @@ function outcome(res, who) {
 const CAUGHT_V = {reg: 'Registry inspections find missing or silent chips', pow: 'Power meters see extra electricity at a declared site',
   ins: 'An insider reports it or slips up in an interview', logs: 'Attested chip logs show the altered records', snap: 'Proof of training links the "separate" runs', intel: 'Intelligence services spot the hidden site'};
 /* The Regulator's result: gauge, ways the evasion could be caught, and an explanation.
+ * @param {Object} res  /api/verifier result: res.estimate {any, proven, parts[], unseen[]}, res.layout
+ * @returns {string}  HTML
+ * Uses: gauge(), bandWord(), bar5(), bandOf(), esc(), CAUGHT_V and EXPOSES (objects of sentences),
+ *       REASON (object of functions), WHO (object of names), joinAnd() to write 'a, b and c'.
  *
  * Pseudocode:
- *   draw the gauge and band word for the overall chance
- *   for each check that could catch the plan, most likely first:
- *       bullet = how it catches it + ": this exposes that " + the tricks it exposes
- *                (insiders expose every trick used), and its five-step bar
- *   explanation:
- *       "The developer tried every plan and chose the one the checks are weakest against."
- *       "The chance of catching the evasion is <band> because <reason of the most likely check>."
- *       if a second check exists: "<it> also adds a smaller chance ..."
- *       if some tricks are seen by no check: "None of the verification methods in place will detect that ..."
- *       internationally, if intelligence matters: the chance with shareable evidence only
- *   return the HTML
+ *   used = array of trick ids in the plan
+ *   html = gauge + 'Chance of catching ...' + band word
+ *   for each part x in e.parts (already sorted most likely first):
+ *       ex = tricks it exposes (all used tricks for insiders), as phrases from EXPOSES
+ *       html += <li> CAUGHT_V[x.check] + ': this exposes that ' + joinAnd(ex) + bar5(x.p) </li>
+ *   [top, next] = the first two parts (array destructuring)
+ *   explanation = 'The developer tried every plan ...'
+ *               + 'The chance of catching the evasion is <level> because ' + REASON[top.check](top.p)
+ *               + (next ? WHO[next.check] + ' also add(s) a smaller chance ...' : '')
+ *               + (unseen ? 'None of the verification methods in place will detect that ...' : '')
+ *   internationally, if intelligence raised the chance: add the 'With evidence that can be shown' line
+ *   return html + 'Explanation' + explanation
  */
 function catchList(res) {
   const e = res.estimate, lay = res.layout || {}, s = S(), intl = st.sc === 'int';
@@ -330,17 +472,20 @@ const CAUGHT_BY = {reg: 'Registry inspections find missing or silent chips', pow
 const EXPOSES = {split: 'the run was split', edit: 'the logs were tampered with', unreg: 'some chips were never registered',
   relocate: 'chips were moved to a secret site', hidden: 'there is a hidden data centre', cloud: 'compute was rented through front companies'};
 /* The Developer's result: gauge, ways the evasion could be caught, and an explanation.
+ * @param {Object} res  /api/prover result: res.estimate {any, parts[], unseen[]}, res.layout
+ * @returns {string}  HTML
+ * Uses: gauge(), bandWord(), bar5(), CAUGHT_BY and EXPOSES (objects), REASON (object of functions), WHO, joinAnd().
  *
  * Pseudocode:
- *   draw the gauge and band word for the chance of being caught
- *   for each check that could catch the plan, most likely first:
- *       bullet = how it catches it + ": this exposes that " + the tricks it exposes, and its bar
- *   explanation:
- *       "The risk of being caught is <band> because <reason of the most likely check>."
- *       if a second check exists: "<it> also add(s) a smaller risk."
- *       if some tricks are seen by no check: "No verification method available today can detect that ..."
- *       if the split run is unseen: the Proof of Training paragraph
- *   return the HTML
+ *   html = gauge + 'Chance of being caught' + band word
+ *   for each part x (most likely first):
+ *       html += <li> CAUGHT_BY[x.check] + ': this exposes that ' + joinAnd(exposed tricks) + bar5(x.p) </li>
+ *   [top, next] = e.parts
+ *   explanation = 'The risk of being caught is <level> because ' + REASON[top.check](top.p)
+ *               + (next ? WHO[next.check] + ' also add a smaller risk.' : '')
+ *               + (unseen ? 'No verification method available today can detect that ...' : '')
+ *   if 'split' is in e.unseen: add the Proof of Training paragraph
+ *   return html + 'Explanation' + explanation
  */
 function caughtList(res) {
   const e = res.estimate, lay = res.layout || {};
@@ -368,7 +513,12 @@ function caughtList(res) {
 }
 
 
-/* Link to the "See how this was worked out" page for this plan, coins and working checks. */
+/* Link to the 'See how this was worked out' page.
+ * @param {Object} layout  {trick: chips}
+ * @param {Object} [coins]  {check: coins}
+ * @param {string[]} [works]  checks that survived R&D
+ * @returns {string}  HTML <a> whose URL query is built with URLSearchParams and JSON.stringify()
+ */
 function inspectLink(layout, coins, works) {
   const q = new URLSearchParams({scenario: st.sc, layout: JSON.stringify(layout)});
   if (coins) q.set('coins', JSON.stringify(coins));
@@ -378,15 +528,20 @@ function inspectLink(layout, coins, works) {
 
 
 
-/* Draw a check's coin slots: R&D slots (if it needs development), then 3 steps.
+/* Draw a check's coin slots: R&D slots (if needed), then 3 steps.
+ * @param {Object} m  check object
+ * @param {number} c  coins on it
+ * @returns {string}  HTML
+ * Uses: S(), stepKeys(), C.readiness, Array.from({length: n}) to repeat slots.
  *
  * Pseudocode:
- *   if the check needs development: draw its R&D slots, filling as many as coins allow
- *   for step 1..3:
- *       fill that step's slots with the remaining coins
- *       the step is live when all its coins are in (and development is paid)
- *       internationally, also draw the step's permission keys
- *       attach a hover note saying what the step does and costs
+ *   used = c                                         // coins still to place into slots (a counter)
+ *   if m.dev > 0: fill min(used, m.dev) R&D slots; used -= that
+ *   for step = 1..3:
+ *       f = min(used, m.coins) slots filled; used -= f
+ *       live = (f == m.coins) and development is paid
+ *       draw the step's coin slots (and key slots internationally), marked live, with a hover note
+ *   return the HTML
  */
 function track(m, c) {
   const s = S(); let h = '', used = c;
@@ -404,7 +559,9 @@ function track(m, c) {
   return h;
 }
 
-/* The four stages of the game, with their number, title and description. */
+/* The four stages of the game.
+ * @returns {Object[]}  array of {k: stage key, n: number label, t: title, c: colour class, d: description, also: extra stages}
+ */
 function gameSteps(s) {
   const I = {...C.scenarios.int, ...C.rules.int};
   return [
@@ -414,11 +571,18 @@ function gameSteps(s) {
     {k: 'debrief', n: '03', t: 'Debrief', c: '', d: 'Compare your local and international setups: which checks catch which tricks, where the gaps are, and why.'},
   ];
 }
-/* Go to a stage; a regulator part opens its pre-briefing the first time, then goes straight to the checks. */
+/* Go to a stage; a regulator part opens its pre-briefing the first time (st.seenRes / st.seenIntro), then goes straight to the checks.
+ * @param {string} k  stage key
+ */
 function goStep(k) { go(k === 'res' && st.seenRes ? 'blue' : k === 'intro' && st.seenIntro ? 'iblue' : k); }
-/* Go to the local (res) or international (intro) regulator part. */
+/* Go to the local ('res') or international ('intro') regulator part.
+ * @param {string} sc  'dom' or 'int'
+ */
 function goPart(sc) { goStep(sc === 'int' ? 'intro' : 'res'); }
-/* Draw the four stage cards (large on the briefing, a compact step bar once playing). */
+/* Draw the four stage cards.
+ * @param {boolean} bar  true for the compact step bar while playing, false for the large briefing cards
+ * @returns {string}  HTML buttons from gameSteps().map()
+ */
 function stepCards(bar) {
   return gameSteps(S()).map((x, i) => {
     const on = st.stage === x.k || (x.also || []).includes(st.stage);
@@ -465,10 +629,9 @@ const DEV_ZOOM_NOTE = {
 let zoomStop = 0, zoomObj = null;
 
 /* HTML for the zoomable data-centre picture on the Developer or Regulator page.
- *
- * Pseudocode:
- *   a canvas, numbered tabs (one per trick or check), a title, a Without/With switch,
- *   and a "More detail" drop-down
+ * @param {string} mode  'dev' or 'reg'
+ * @param {Object[]} items  tricks or checks, one tab each
+ * @returns {string}  HTML: canvas, numbered tabs, title, Without/With switch, 'More detail' drop-down
  */
 function zoomBox(mode, items) {
   const words = ['Without', 'With'];
@@ -479,18 +642,24 @@ function zoomBox(mode, items) {
       <details class="more"><summary>More detail</summary><div class="dim small" id="dcz-df"></div></details></div></div>`;
 }
 const REG_LEVEL = {reg: 'Facility and racks', pow: 'Facility', logs: 'AI chip (the log)', snap: 'AI chip (the run)', ins: 'Facility (the staff)', intel: 'Outside the facility'};
-/* Show one frame of the zoom picture, and scroll to it unless stay is set. */
+/* Show one frame of the zoom picture.
+ * @param {string} id  trick or check id
+ * @param {boolean} [stay]  if false, scroll the picture into view (scrollIntoView)
+ */
 function zoomShow(id, stay) { if (!zoomObj) return; zoomObj.show(id); if (!stay) document.getElementById('dcz').scrollIntoView({behavior: 'smooth', block: 'center'}); }
-/* Start the zoom picture once the page has drawn its box (see static/dczoom.js).
+/* Start the zoom picture once render() has drawn its box.
+ * Uses: window.mountDCZoom() (static/dczoom.js), checks(), C.tricks, ZOOM_TEXT / DEV_LEVEL / DEV_ZOOM_NOTE / REG_LEVEL (lookup objects).
  *
  * Pseudocode:
- *   if there is no box, it is already running, or dczoom.js is not loaded: stop
- *   if on the Regulator page:
- *       start the picture with one frame per check; when a frame shows, update the title,
- *       layer line, detail text and highlighted tab
- *   else (briefing or Developer page):
- *       start the picture; on the Developer page one frame per trick;
- *       on the briefing, four zoom levels with Back/Next buttons and dots
+ *   box = #dcz; if no box, already started (box.dataset.on), or dczoom.js missing: return
+ *   if the Regulator page:
+ *       zoomObj = mountDCZoom(box, {checks: true, notes: {check: [title, description]},
+ *                                   onStop(n): update the title, layer line, detail and active tab})
+ *   else:
+ *       zoomObj = mountDCZoom(box, {hiding: on the Developer page, notes per trick,
+ *                                   onStop(n): Developer page -> update for trick n;
+ *                                              briefing -> show ZOOM_TEXT[n], dots and Back/Next})
+ *       on the briefing: wire the Back/Next buttons to zoomObj.go(stop - 1 / stop + 1)
  */
 function mountZoom() {
   const box = document.getElementById('dcz');
@@ -524,12 +693,19 @@ function mountZoom() {
 }
 
 /* Give key terms a dotted underline with their definition (first use per card only).
+ * @param {HTMLElement} root  the area to scan
+ * Uses: document.createTreeWalker() to visit text nodes, TERMS (array of [regex, title, definition]),
+ *       a Set to remember which terms a card already has, String.match().
  *
  * Pseudocode:
- *   for each card on the page:
- *       walk its text, skipping buttons, titles, labels and tooltips
- *       for each term in TERMS not yet marked in this card:
- *           if the text contains it: wrap that word in a .term span holding the definition
+ *   for each card:
+ *       seen = new Set()
+ *       nodes = every text node not inside buttons, titles, labels or existing terms
+ *       for each node: for each [regex, title, def] in TERMS:
+ *           if title is in seen: continue
+ *           m = node text .match(regex); if no match: continue
+ *           seen.add(title)
+ *           split the text node around the match and put a <span class="term" data-def=...> in between
  */
 function annotateTerms(root) {
   root.querySelectorAll('.pnl, .bento > p, #w > p').forEach(card => {
@@ -555,12 +731,14 @@ function annotateTerms(root) {
 }
 // One floating box for every definition and every map dot.
 const termTip = document.createElement('div'); termTip.className = 'term-tip'; termTip.setAttribute('role', 'tooltip'); document.body.appendChild(termTip);
-/* Show the floating definition box above (or below) a term.
+/* Show the floating definition box next to a term.
+ * @param {HTMLElement} el  an element with a data-def attribute
+ * Uses: getBoundingClientRect(), Math.min/Math.max to keep the box inside the window.
  *
  * Pseudocode:
- *   fill the box with the element's definition
- *   centre it on the element, kept inside the window
- *   place it above the element if there is room, else below
+ *   fill the box with el.dataset.def and show it
+ *   left = centred on el, clamped to the window
+ *   top = above el if there is room, else below
  */
 function showTip(el) {
   termTip.innerHTML = el.dataset.def; termTip.style.display = 'block';
@@ -574,7 +752,9 @@ function showTip(el) {
 ['mouseout', 'focusout'].forEach(ev => document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('[data-def]'); if (el) termTip.style.display = 'none'; }));
 addEventListener('scroll', () => { termTip.style.display = 'none'; }, {passive: true});
 
-/* Draw the step bar at the top while playing (nothing on the briefing). */
+/* Draw the step bar at the top while playing (nothing on the briefing).
+ * Uses: stepCards(true), classList.toggle('playing').
+ */
 function nav() {
   document.documentElement.classList.toggle('playing', st.stage !== 'brief');
   $('w-nav').innerHTML = st.stage === 'brief' ? ''
@@ -582,19 +762,22 @@ function nav() {
 }
 
 /* Draw the whole current stage into #w. Every change in the game calls this.
+ * Uses: nav(), S(), mission(), brief(), zoomBox(), outcome(), track(), stepCards(), err(), inspectLink(),
+ *       window.ILL drawings, annotateTerms(), mountZoom(). Builds one big HTML string h.
  *
  * Pseudocode:
- *   nav()
- *   if briefing:   the data-centre zoom, The Game cards, The Actors, The Stages and Play
- *   if Developer:  mission, zoom picture, chip tray, one card per trick (with +/-, drop zone,
- *                  red warning if overused), Face the inspection, and the result once run
- *   if local pre-briefing: mission card, budget module, R&D risk module
- *   if international pre-briefing: mission card, treaty keys module, difficulties table
- *   if local or international checks: mission, zoom picture, coins (and keys), one card per check
- *                  with its coin slots, Run the audit, the Developer's move and result, rounds, Next
- *   if debrief:    the two best results, Local/International toggle, takeaways, the table,
- *                  and the plans the developer used each round
- *   put the HTML into #w, fit the illustrations, mark key terms, start the zoom picture
+ *   nav(); h = ''
+ *   if st.stage == 'brief':   h += data-centre zoom, The Game cards, The Actors, The Stages, Play button
+ *   if 'red' (Developer):     h += mission, zoom picture, chip tray, one card per trick (+/-, drop zone,
+ *                                  red warning when C.riskfrom says the trick is overused),
+ *                                  Face the inspection, and outcome(st.red, 'p') once run
+ *   if 'res' (local pre-briefing):         h += mission card, budget module, R&D risk module
+ *   if 'intro' (international pre-briefing): h += mission card, treaty keys module, difficulties table
+ *   if 'blue' or 'iblue' (build checks):   h += mission, zoom picture, coins (and keys), one card per check
+ *                                             with track(), Run the audit, Developer's move, outcome(), rounds, Next
+ *   if 'debrief':             h += best result per scenario, Local/International toggle, takeaways,
+ *                                  the table (bar5 per cell), plans used each round
+ *   #w.innerHTML = h; fit the drawings; annotateTerms(#w); mountZoom()
  */
 function render() {
   nav();

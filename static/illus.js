@@ -7,21 +7,33 @@
 (() => {
   /* Round a number to one decimal place (keeps the SVG short). */
   const r = n => Math.round(n * 10) / 10;
-  /* Make an isometric projection centred at (cx, cy) with scale s: (x, y, z) -> screen point. */
+  /* Make an isometric projection.
+   * @param {number} cx, cy  screen centre
+   * @param {number} [s=1]  scale
+   * @returns {Function}  P(x, y, z) -> [screenX, screenY]
+   */
   const iso = (cx, cy, s = 1) => (x, y, z = 0) => [r(cx + (x - y) * 0.866 * s), r(cy + (x + y) * 0.5 * s - z * s)];
   /* Turn a list of points into an SVG points string. */
   const pts = a => a.map(p => p.join(',')).join(' ');
-  /* SVG polygon through projected 3D points. */
+  /* SVG polygon through projected 3D points.
+   * @param {Function} P  projection from iso()
+   * @param {number[][]} a  3D points
+   * @param {string} [cls], [extra]  CSS classes and extra attributes
+   * @returns {string}  SVG <polygon>
+   */
   const poly = (P, a, cls = '', extra = '') => `<polygon class="${cls}" points="${pts(a.map(q => P(...q)))}" ${extra}/>`;
-  /* SVG line between two projected 3D points. */
+  /* SVG line between two projected 3D points.
+   * @param {Function} P
+   * @param {number[]} a, b  3D points
+   * @returns {string}  SVG <line>
+   */
   const line = (P, a, b, cls = '', extra = '') => { const p = P(...a), q = P(...b); return `<line class="${cls}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" ${extra}/>`; };
 
-  /* SVG floor grid that fades towards its edges (drawn under each illustration).
-   *
-   * Pseudocode:
-   *   for each grid line across and along the floor:
-   *       opacity = higher near the centre, fading to 0 at radius R
-   *       draw it if it is visible
+  /* SVG floor grid that fades towards its edges.
+   * @param {Function} P
+   * @param {number} [R=60]  radius
+   * @param {number} [step=10]  grid spacing
+   * @returns {string}  SVG lines (each with an opacity that falls with distance from the centre)
    */
   function floor(P, R = 60, step = 10) {
     let g = '';
@@ -37,7 +49,11 @@
     }
     return `<g class="floor">${g}</g>`;
   }
-  /* SVG isometric box: left, right and top faces. */
+  /* SVG isometric box.
+   * @param {Function} P
+   * @param {number} x, y, z, w, d, h
+   * @returns {string}  three <polygon>s (left, right, top faces)
+   */
   function box(P, x, y, z, w, d, h, cls = '', fill = '', extra = '') {
     let g = poly(P, [[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]], fill, extra);
     g += poly(P, [[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]], fill, extra);
@@ -145,12 +161,14 @@
     return svg(124, 84, b);
   }
   /* Crop each illustration to its drawing plus a margin.
+   * @param {Document|HTMLElement} [root=document]
+   * Uses: SVGElement.getBBox(), setAttribute('viewBox').
    *
    * Pseudocode:
-   *   for each illustration not yet fitted:
-   *       bounding box = union of every drawn element's box, ignoring the floor grid
-   *       viewBox = that box plus 14% padding
-   *       mark it as fitted
+   *   for each .illus svg not yet fitted:
+   *       x0, y0, x1, y1 = union of every child's bounding box, ignoring the floor grid
+   *       pad = 14% of the larger side
+   *       set viewBox to the box plus padding; mark data-fit
    */
   function fit(root = document) {
     root.querySelectorAll('.illus svg:not([data-fit])').forEach(sv => {

@@ -53,10 +53,17 @@ DEFAULT = {"vars": {}, "fonts": {"body": "Inter", "head": "Inter", "label": "Gei
 def load():
     """Read the saved look from static/theme.json, filling gaps with the defaults.
 
+    Returns:
+        dict: {"vars": dict[str, str], "fonts": dict[str, str], "options": dict[str, str], "snapshots": dict, "note": str}.
+    Uses: json.loads(), Path.read_text().
+
     Pseudocode:
-        data = static/theme.json (or {} if missing or broken)
-        out = a copy of DEFAULT
-        for each part (vars, fonts, options, ...): merge in the saved values
+        try: data = json.loads(theme.json's text)        # dict
+        except a missing or broken file: data = {}
+        out = deep copy of DEFAULT (via json.dumps / json.loads)
+        for each key in out:
+            if out[key] is a dict: out[key].update(data[key])   # merge saved values in
+            elif key in data: out[key] = data[key]
         return out
     """
     try:
@@ -73,17 +80,27 @@ def load():
 
 
 def tuner_enabled():
-    """Whether to show the design panel: only when the CVS_TUNER environment variable is set."""
+    """Whether to show the design panel.
+
+    Returns:
+        bool: True only when the CVS_TUNER environment variable is set (os.environ.get).
+    """
     return bool(os.environ.get("CVS_TUNER"))
 
 
 def css_for(theme):
     """Turn a theme into the CSS block that applies it on every page.
 
+    Args:
+        theme (dict): from load().
+    Returns:
+        str: ":root { --t-...: ...; ... }".
+    Uses: _safe(), FONTS (dict: font name -> (CSS stack, Google Fonts name)), FONT_SLOTS (dict).
+
     Pseudocode:
-        lines = "name: value;" for each safe --t- variable
-        for each font slot (body, headings, labels): add its font stack
-        return ":root { " + lines + " }"
+        parts = ["name: value;" for each --t- variable whose value _safe() accepts]   # list of str
+        for each font slot (body, head, label): parts.append("<css var>: <font stack>;")
+        return ":root { " + " ".join(parts) + " }"
     """
     parts = [f"{k}: {v};" for k, v in theme["vars"].items() if k.startswith("--t-") and _safe(str(v))]
     for slot, prop in FONT_SLOTS.items():
@@ -94,18 +111,35 @@ def css_for(theme):
 
 
 def font_links(theme):
-    """Google Fonts links for the fonts the theme uses (none for fonts already on the computer)."""
+    """Google Fonts links for the fonts the theme uses.
+
+    Args:
+        theme (dict).
+    Returns:
+        list[str]: URLs (none for fonts already on the computer).
+    """
     names = {theme["fonts"].get(s) for s in FONT_SLOTS}
     return [GF + FONTS[n][1] for n in names if n in FONTS and FONTS[n][1]]
 
 
 def _safe(value):
-    """True if a value cannot break out of the CSS block (no { } ; < >)."""
+    """Whether a value cannot break out of the CSS block.
+
+    Args:
+        value (str).
+    Returns:
+        bool: True if it contains none of { } ; < >.
+    """
     return all(ch not in value for ch in "{};<>")
 
 
 def context():
-    """Values every template receives: the theme, its CSS, font links and whether to show the design panel."""
+    """Values every template receives (registered with app.context_processor).
+
+    Returns:
+        dict: theme (dict), theme_css (str), theme_fonts (list[str]), tuner (bool), tuner_config (dict).
+    Uses: load(), css_for(), font_links(), tuner_enabled().
+    """
     theme = load()
     return {"theme": theme, "theme_css": css_for(theme), "theme_fonts": font_links(theme),
             "tuner": tuner_enabled(),
@@ -118,13 +152,19 @@ bp = Blueprint("tuner", __name__)
 
 @bp.route("/__tuner/theme", methods=["POST"])
 def save_theme():
-    """Save the design panel's settings to static/theme.json (only when the panel is switched on).
+    """Save the design panel's settings to static/theme.json (POST /__tuner/theme).
+
+    Returns:
+        Response: JSON {"ok": True, "path": str}, or 404 if the panel is switched off.
+    Uses: tuner_enabled(), request.get_json(), _safe(), json.dumps(), Path.write_text().
 
     Pseudocode:
-        if the panel is off: return 404
-        keep only known, safe variables, fonts and options from the posted JSON
-        write them to static/theme.json
-        return ok and the file path
+        if not tuner_enabled(): abort(404)
+        data = posted JSON (dict)
+        theme = {vars: only safe --t- variables, fonts: only known slots and fonts,
+                 options: only known options with allowed values, snapshots, note (max 4000 characters)}
+        write theme to static/theme.json as indented JSON
+        return jsonify(ok=True, path=...)
     """
     if not tuner_enabled():
         abort(404)

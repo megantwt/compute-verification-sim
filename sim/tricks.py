@@ -11,10 +11,13 @@ from .world import write_chain, sha
 
 
 def _chips(db, role):
-    """All chips with a given true role, with their key and features.
+    """All chips with a given true role.
 
-    Pseudocode:
-        return (id, key, has signed logging, has fingerprinting) for chips whose role matches
+    Args:
+        db (sqlite3.Connection), role (str): e.g. "edit" or "split".
+    Returns:
+        list of tuples (id: int, key: str, has_log_feature: int 0/1, has_snap_feature: int 0/1).
+    Uses: an SQL SELECT joining the chips and truth tables.
     """
     return db.execute(
         "SELECT c.id, c.key, c.has_log_feature, c.has_snap_feature FROM chips c "
@@ -26,14 +29,22 @@ def _chips(db, role):
 def _rewrite(db, rng, scenario, chip_id, key, has_log, new_entries):
     """Rewrite a chip's log, keeping stale seals unless the state manages to forge them.
 
+    Args:
+        db (sqlite3.Connection), rng (random.Random), scenario (str), chip_id (int), key (str),
+        has_log (bool/int), new_entries (list of (week, run_id, flop) tuples).
+    Returns:
+        None (updates the logs and log_heads tables).
+    Uses: world.write_chain(), params.SCENARIOS[scenario]["tamper"], SQL UPDATE.
+
     Pseudocode:
-        forged = chip has signed logging AND random draw < the scenario's tampering chance
-        if forged, or the chip has no signed logging:
-            write the new log (re-sealed if forged)
-        else:
-            write the new log with a recomputed hash chain
-            put the old seals back on (the Developer cannot make new ones without the chip's key),
-            so the seals no longer match the entries
+        forged = has_log and rng.random() < tamper chance      # bool
+        if forged or not has_log:
+            write_chain(..., signed=forged, entries=new_entries)
+            return
+        old_sigs = list of the old signatures (SELECT ... ORDER BY seq); old_head = old end-marker seal
+        write_chain(..., signed=False, entries=new_entries)     # recompute the hash chain
+        UPDATE each new entry to carry the old signature, and the end marker the old seal
+            (they no longer match, because the Developer cannot sign without the chip's key)
     """
     forged = has_log and rng.random() < P.SCENARIOS[scenario]["tamper"]
     if forged or not has_log:
@@ -53,14 +64,20 @@ def apply(db, rng, scenario, layout):
     # Falsify or delete (and moved chips): claim the chip sat idle during the hidden training.
     """Apply the Developer's tricks to what the regulator receives.
 
+    Args:
+        db (sqlite3.Connection), rng (random.Random), scenario (str), layout (dict[str, int]).
+    Returns:
+        None (changes the database).
+    Uses: _chips(), _rewrite(), world.sha(), SQL SELECT / DELETE / UPDATE.
+
     Pseudocode:
-        for each chip that tampers with its logs, or was moved to a secret site:
-            rewrite its log so the training weeks show zero compute (_rewrite)
-        for each chip that deletes entries: remove the training weeks and relink the chain
-        for each chip that withholds logs: delete its log and end marker
+        for each chip that edits its logs or was moved (roles "edit" and "relocate"):
+            rows = its log entries; _rewrite() them with compute set to 0.0 (claims it sat idle)
+        for each chip that deletes entries: _rewrite() keeping only non-training weeks
+        for each chip that withholds logs: DELETE its logs and end marker
         for each split chip with fingerprinting:
-            with the tampering chance, replace its fingerprint so it no longer points to Model-1
-        unregistered, hidden and rented chips have no records to change
+            if rng.random() < tamper chance: UPDATE its fingerprint so it no longer points to Model-1
+        db.commit()
     """
     for chip_id, key, has_log, _ in _chips(db, "edit") + _chips(db, "relocate"):
         rows = db.execute("SELECT week, run_id FROM logs WHERE chip_id = ? ORDER BY seq", (chip_id,)).fetchall()
