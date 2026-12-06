@@ -228,7 +228,7 @@ SCENARIOS = {
         "name": "Domestic", "prover": "the developer", "Prover": "The developer",
         "verifier": "the regulator", "Verifier": "The regulator",
         "prover_tag": "AI developer", "verifier_tag": "Regulator",
-        "rule": "Companies may train an AI model on up to 5 chips without reporting it. Anything bigger must be reported to the regulator.",
+        "rule": "Companies may train an AI model on up to 5 chips without reporting it. Anything of larger scale must be reported to the regulator.",
     },
     "int": {
         "name": "International", "prover": "State A", "Prover": "State A",
