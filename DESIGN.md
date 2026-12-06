@@ -99,8 +99,6 @@ A second challenge was the prototype showing the same recorded result whatever c
 
 ## AI disclosure
 
-<!-- Megan: this is a draft. Edit it so it describes accurately what you did and what the AI did. -->
-
 **Tools used.** Claude (Anthropic), used in chat and as a coding agent, plus Claude-generated design prototypes.
 
 **How I used it.**
