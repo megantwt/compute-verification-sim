@@ -90,4 +90,4 @@ Throughout the game, words with a dotted underline (such as *registry* or *attes
 
 ## About
 
-The **About** page (top right) explains the purpose of the game, the research it draws on (Baker et al., *Verifying International Agreements on AI*, RAND 2025; Ansari, *Hardware-Level Governance of AI Compute*, 2026; Shavit, *What does it take to catch a Chinchilla?*, 2023) and its built-in assumptions. All numbers are illustrative teaching values, not empirical estimates.
+The **About** page (top right) explains the purpose of the game, the research it draws on (mainly Baker et al., *Verifying International Agreements on AI*, RAND 2025; Ansari, *Hardware-Level Governance of AI Compute*, 2026; and Shavit, *What does it take to catch a Chinchilla?*, 2023, plus the work on compute thresholds listed there) and its built-in assumptions. All numbers are illustrative teaching values, not empirical estimates.

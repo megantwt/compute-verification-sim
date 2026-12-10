@@ -13,11 +13,30 @@
 
 <section class="pnl">
   <h2 class="t-title">What it draws on</h2>
+
+  <h3 class="src-h">The verification methods in the game</h3>
   <ul class="src">
     <li><b>Baker, Kulp, Marks, Brundage and Heim, <a href="https://arxiv.org/abs/2507.15916">Verifying International Agreements on AI</a> (RAND, 2025).</b> The overall framing: the layers of verification (on-chip, off-chip, personnel, intelligence), what verification has to establish, and which methods are ready today, such as whistleblower programmes and staff interviews.</li>
     <li><b>Ansari, <a href="https://arxiv.org/abs/2604.04712">Hardware-Level Governance of AI Compute</a> (2026).</b> How ready each method is: currently deployable, near-term, or still needing research. This sets which checks are labelled "today", "nearer-term" or "longer-term" in the game.</li>
     <li><b>Shavit, <a href="https://arxiv.org/abs/2303.11341">What does it take to catch a Chinchilla?</a> (2023).</b> The idea behind proof of training: chips fingerprint a model as it trains, so a verifier can confirm how it was made.</li>
+    <li><b>Erben, Negele, Heim and Sevilla, <a href="https://publications.jrc.ec.europa.eu/repository/handle/JRC143255">Training Compute Thresholds: Key Considerations for the EU AI Act</a> (European Commission Joint Research Centre, 2025).</b> How a regulator could check declared training compute and find undeclared runs: comparing hardware-based and parameter-based estimates, cloud provider records, maps of large compute clusters and whistleblower protection. It also notes that a developer could split a run across several providers.</li>
   </ul>
+
+  <h3 class="src-h">Why training compute is what gets verified</h3>
+  <ul class="src">
+    <li><b>Kaplan et al., <a href="https://arxiv.org/abs/2001.08361">Scaling Laws for Neural Language Models</a> (2020)</b>, and <b>Hoffmann et al., <a href="https://arxiv.org/abs/2203.15556">Training Compute-Optimal Large Language Models</a> (2022).</b> Model performance improves predictably with training compute, which is why compute can work as a proxy for capability.</li>
+    <li><b>Mertens, Fischl-Lanzoni and Thompson, <a href="https://arxiv.org/abs/2602.07238">Is there "Secret Sauce" in Large Language Model Development?</a> (2026).</b> At the frontier, most performance differences between models come from training compute rather than proprietary techniques.</li>
+    <li><b>Heim and Koessler, <a href="https://arxiv.org/abs/2405.10799">Training Compute Thresholds: Features and Functions in AI Regulation</a> (2024).</b> Why compute thresholds are a useful first filter for regulatory scrutiny: compute is quantifiable, can be measured early, and can be verified by outsiders.</li>
+    <li><b><a href="https://eur-lex.europa.eu/eli/reg/2024/1689/oj">EU AI Act</a>, Articles 51 to 55 (2024).</b> A real compute threshold: models trained with more than 10<sup>25</sup> operations are presumed to carry systemic risk, and providers must notify the Commission. This is the kind of rule the game's 5-chip cap stands for.</li>
+  </ul>
+
+  <h3 class="src-h">Where compute thresholds fall short</h3>
+  <ul class="src">
+    <li><b>Hooker, <a href="https://arxiv.org/abs/2407.05694">On the Limitations of Compute Thresholds as a Governance Strategy</a> (2024).</b> The link between compute and risk is changing fast, and training compute misses gains from inference-time compute, better data and new techniques.</li>
+    <li><b>Pistillo and Villalobos, <a href="https://arxiv.org/abs/2502.00003">Defending Compute Thresholds Against Legal Loopholes</a> (2025).</b> Fine-tuning, model reuse, model expansion and extra inference compute can raise capability without crossing a threshold.</li>
+    <li><b><a href="https://www.lesswrong.com/posts/CWzx4dbgdc4AbT664/deepseek-r1-zero-s-rl-training-used-30-less-compute-than-2">DeepSeek-R1-Zero's RL Training Used 30x Less Compute Than Estimated</a> (2025)</b>, and <b>Wolfe, <a href="https://cameronrwolfe.substack.com/p/rl-scaling-laws">RL Scaling Laws for LLMs</a> (2026).</b> Reinforcement learning after pre-training is harder to measure and predict than pre-training itself.</li>
+  </ul>
+  <p class="dim">These last three shape "What it leaves out" below: the game assumes the compute rule itself is well defined and only asks whether breaking it can be detected.</p>
 </section>
 
 <section class="pnl">
