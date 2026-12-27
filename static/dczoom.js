@@ -2,7 +2,8 @@
 /* Draw the zoomable isometric data centre on a canvas and return controls for it.
  * @param {HTMLElement} root  element holding a <canvas>
  * @param {Object} [opts]  {hiding: bool (Developer page), checks: bool (Regulator page), notes: {id: [title, text]},
- *                          onStop(n), onPhase(v), start: number, phaseWords: [str, str]}
+ *                          onStop(n), onPhase(v), start: number, phaseWords: [str, str],
+ *                          onPanel(items): on phones, receives the text that desktop draws inside the picture}
  * @returns {Object}  {go(n), show(id), setPhase(v), stop (getter), count}
  * Uses: CanvasRenderingContext2D, ResizeObserver, requestAnimationFrame, a display list L (array of
  *       {depth, draw function, bb bounding box, lod}).
@@ -25,6 +26,11 @@ function mountDCZoom(root, opts = {}) {
    * @returns {number[]}  [screenX, screenY]
    */
   const iso = (x, y, z = 0) => [(x - y) * K * S0, (x + y) * 0.5 * S0 - z * S0];
+  // Phones: the picture is too small to hold text boxes, so they are collected in P (an array of items, rebuilt
+  // each frame) and handed to opts.onPanel, which shows them as normal text under the picture. P is null on desktop.
+  const PHONE = matchMedia('(max-width: 760px)');
+  let P = null, panelKey = '', onScreen = true;
+  new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; }).observe(cv);   // pause drawing when scrolled away
   let W = 0, H = 0, dpr = 1;
   let FS = 11;                                        // label size in the picture: the page's small text size
   /* Match the canvas to its on-screen size and pixel density (devicePixelRatio), and read the label font size. */
@@ -276,7 +282,8 @@ function mountDCZoom(root, opts = {}) {
   const fit = (x0, y0, x1, y1, pad = 1) => { const a = iso(x0, y1), b = iso(x1, y0), c = iso(x1, y1), d = iso(x0, y0); const bb = bbOf([a, b, c, d]); return {cx: (bb[0] + bb[2]) / 2, cy: (bb[1] + bb[3]) / 2 - 10, w: (bb[2] - bb[0]) * pad, h: (bb[3] - bb[1]) * pad}; };
   const trayC = iso(TX + TW / 2, TY + TD / 2, TZ);
   const chipBB = bbOf(GPU.flatMap(g => [iso(g.x, g.y, TZ), iso(g.x + g.w, g.y, TZ), iso(g.x, g.y + g.d, TZ), iso(g.x + g.w, g.y + g.d, TZ)]));
-  const chipCam = {cx: (chipBB[0] + chipBB[2]) / 2, cy: (chipBB[1] + chipBB[3]) / 2 - (chipBB[3] - chipBB[1]) * .55, w: (chipBB[2] - chipBB[0]) * 2.1, h: (chipBB[3] - chipBB[1]) * 3.1};
+  const chipCam = {cx: (chipBB[0] + chipBB[2]) / 2, cy: (chipBB[1] + chipBB[3]) / 2 - (chipBB[3] - chipBB[1]) * .55, w: (chipBB[2] - chipBB[0]) * 2.1, h: (chipBB[3] - chipBB[1]) * 3.1,
+    phone: {cx: (chipBB[0] + chipBB[2]) / 2, cy: (chipBB[1] + chipBB[3]) / 2, w: (chipBB[2] - chipBB[0]) * 1.2, h: (chipBB[3] - chipBB[1]) * 1.5}};   // no text boxes to leave room for
   const BASE = [
     {...fit(-22, -13, 30, 22, .98), cy: iso(4, 4.5)[1] - 34},
     (() => { const c = iso(SX, SY, .8); return {cx: c[0], cy: c[1], w: 150, h: 95}; })(),
@@ -325,7 +332,7 @@ function mountDCZoom(root, opts = {}) {
    * @param {Object} s  {cx, cy, w, h}
    * @returns {Object}  {cx, cy, z}
    */
-  function camOf(s) { return {cx: s.cx, cy: s.cy, z: zoomFor(s)}; }
+  function camOf(s) { if (PHONE.matches && s.phone) s = s.phone; return {cx: s.cx, cy: s.cy, z: zoomFor(s)}; }
   /* Move the camera to stop n.
    * @param {number} n  stop index (clamped to the stops)
    * Uses: camOf(), performance.now(), opts.onPhase(), opts.onStop().
@@ -379,7 +386,8 @@ function mountDCZoom(root, opts = {}) {
   function frame(now) {
     if (!cv.isConnected) return;                // the game re-rendered: this instance is done
     requestAnimationFrame(frame);
-    if (!W) return;
+    if (!W || (!onScreen && (!PHONE.matches || panelKey.length > 2))) return;   // on phones, fill in the text once even before it scrolls into view
+    P = PHONE.matches && opts.onPanel ? [] : null;
     if (!cam) { cam = camOf(STOPS[stop]); }
     if (from) {
       const k = Math.min(1, (now - t0) / DUR), e = ease(k);
@@ -420,9 +428,15 @@ function mountDCZoom(root, opts = {}) {
     ctx.font = `${FS}px ui-monospace, SFMono-Regular, Menlo, monospace`; ctx.textBaseline = 'middle';
     const showReg = ['relocate', 'hidden', 'cloud'].includes(kind());
     (DEV ? hideLabels.filter(l => l[4] ? l[4] === focus : showReg).map(l => [stop, l[1], l[2], l[3], l[4] ? 'hide' : null, 0, 0, l[4]]) : REG ? [] : labels).forEach(([s, at, text, exp, col, dx, dy, tid]) => {
-      if (s !== stop || from) return;
+      if (s !== stop || (from && !P)) return;
       ctx.globalAlpha = tid ? hl(tid) : 1;
       if (typeof text === 'function') text = text(); if (typeof exp === 'function') exp = exp();
+      if (P) {                                  // phone: a numbered dot (briefing) or a one-line tag, explained under the picture
+        const [px, py] = toScreen(at());
+        if (REG || DEV) { if (px > -40 && px < W + 40 && py > 0 && py < H + 20) pill(px, Math.max(16, py - 12), text, col ? C[col] : C.hud); }
+        else { P.push({t: 'label', title: text, body: exp, col: col ? C[col] : C.hud}); marker(px, py, P.length, col ? C[col] : C.hud); }
+        ctx.globalAlpha = 1; return;
+      }
       const [ax, ay] = toScreen(at()), x = ax + (dx || 0), y = ay + (dy || 0); if (x < -80 || x > W + 50 || y < 0 || y > H + 20) return;
       if (dx || dy) { ctx.strokeStyle = '#6f6d66'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(x + (dx < 0 ? 40 : 0), y - (dy < 0 ? 0 : PAD + LH())); ctx.stroke();
         ctx.fillStyle = C.hud; ctx.beginPath(); ctx.arc(ax, ay, 2.2, 0, Math.PI * 2); ctx.fill(); }
@@ -437,8 +451,8 @@ function mountDCZoom(root, opts = {}) {
       const [px, py] = toScreen(iso(TX + TW, TY, TZ));
       const step = 41230 + Math.floor(now / 250);
       // Logs: definition first, then an example clearly marked as one
-      if (BRIEF && stop === 3 && !from) {
-        const g = GPU[CH], [cx, cy] = toScreen(iso(g.x + g.w / 2, g.y + g.d / 2, TZ + .05)), bw = Math.min(330, W * .46);
+      if (BRIEF && stop === 3 && (!from || P)) {
+        const g = GPU[CH], [cx, cy] = toScreen(iso(g.x + g.w / 2, g.y + g.d / 2, TZ + .05)), bw = P ? 1e5 : Math.min(330, W * .46);
         const h1 = card(14, 14, bw, [['Run', C.hud], ...wrap('A task the chip is working on. Runs come in a few kinds:', bw - 20).map(l => [l, C.txt]),
           ['  •  training a new model  ← our focus', C.hud], ['  •  fine-tuning an existing model', C.txt], ['  •  serving users (answering requests)', C.txt],
           ...wrap('Training runs are the big ones: thousands of chips, for weeks.', bw - 20).map(l => [l, C.exp])], C.hud);
@@ -447,13 +461,14 @@ function mountDCZoom(root, opts = {}) {
         const logRows = [['Log', C.hud], ...wrap('The chip\'s record of which run it worked on, and when.', bw - 20).map(l => [l, C.txt]), ['Example entries', '#7d7b74'], ...entries];
         const lhgt = PAD * 2 + logRows.length * LH(), lx = W - bw - 14, ly = H - lhgt - 14;
         card(lx, ly, bw, logRows, C.hud);
-        ctx.strokeStyle = '#6f6d66'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(14 + bw * .6, 14 + h1); ctx.lineTo(cx - 6, cy - 6); ctx.moveTo(lx + 30, ly); ctx.lineTo(cx + 6, cy + 4); ctx.stroke();
+        if (!P) { ctx.strokeStyle = '#6f6d66'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(14 + bw * .6, 14 + h1); ctx.lineTo(cx - 6, cy - 6); ctx.moveTo(lx + 30, ly); ctx.lineTo(cx + 6, cy + 4); ctx.stroke(); }
         ctx.fillStyle = C.hud; ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
-    if (DEV && !from) devOverlay(now, toScreen);
-    if (REG && !from) regOverlay(now, toScreen);
+    if (DEV && (!from || P)) devOverlay(now, toScreen);
+    if (REG && (!from || P)) regOverlay(now, toScreen);
+    if (P) { const k = JSON.stringify(P); if (k !== panelKey) { panelKey = k; opts.onPanel(P); } }   // only when the text changed
   }
 
   // ---------- Text boxes in the picture: one layout kit, so every box lines up the same way ----------
@@ -481,6 +496,7 @@ function mountDCZoom(root, opts = {}) {
    *   return h
    */
   function card(x, y, w, rows, col, rightAt) {
+    if (P) { P.push({t: 'card', rows}); return 0; }
     const h = PAD * 2 + rows.length * LH();
     ctx.fillStyle = 'rgba(13,14,16,.93)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
     ctx.font = MONO(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -493,16 +509,26 @@ function mountDCZoom(root, opts = {}) {
    * @param {string} title, body, col
    * @returns {number}  height (from card())
    */
-  const note = (x, y, w, title, body, col) => card(x, y, w, [[title, col], ...wrap(body, w - 20).map(l => [l, C.txt])], col);
+  const note = (x, y, w, title, body, col) => P ? P.push({t: 'note', body}) : card(x, y, w, [[title, col], ...wrap(body, w - 20).map(l => [l, C.txt])], col);
   /* Draw a one-line tag centred on a point.
    * @param {number} cx, cy
    * @param {string} text, col
    * @param {boolean} [dashed]
    */
   function pill(cx, cy, text, col, dashed) {          // a one-line tag centred on (cx, cy)
+    if (P) { if (from) return;                         // phone: wait for the camera, then keep the whole tag inside the picture
+      ctx.font = MONO(); const half = ctx.measureText(text).width / 2 + 10; cx = Math.max(half, Math.min(W - half, cx)); cy = Math.max(14, Math.min(H - 14, cy)); }
     ctx.font = MONO(); const tw = ctx.measureText(text).width, h = FS + 8, w = tw + 12, x = Math.round(cx - w / 2), y = Math.round(cy - h / 2);
     ctx.fillStyle = 'rgba(13,14,16,.9)'; ctx.fillRect(x, y, w, h); ctx.save(); if (dashed) ctx.setLineDash([3, 2]); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1); ctx.restore();
     ctx.fillStyle = col; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(text, cx, y + h / 2 + .5); ctx.textAlign = 'left';
+  }
+  /* Draw a numbered dot (phone briefing), matching the numbered list under the picture.
+   * @param {number} x, y  @param {number} n  @param {string} col
+   */
+  function marker(x, y, n, col) {
+    if (from) return;
+    ctx.fillStyle = 'rgba(13,14,16,.92)'; ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.font = `600 ${FS}px ui-monospace, SFMono-Regular, Menlo, monospace`; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(n, x, y + .5); ctx.textAlign = 'left';
   }
   /* Draw a one-line tag just above a point.
    * @param {number} x, yBottom
@@ -523,10 +549,12 @@ function mountDCZoom(root, opts = {}) {
    * @param {boolean} dash
    */
   function outline(gs, toScreen, col, label, dash) {
+    if (P && from) return;
     const x0 = Math.min(...gs.map(g => g.x)) - .012, x1 = Math.max(...gs.map(g => g.x + g.w)) + .012, y0 = Math.min(...gs.map(g => g.y)) - .012, y1 = Math.max(...gs.map(g => g.y + g.d)) + .012, z = TZ + .021;
     const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => toScreen(iso(x, y, z)));
     ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.setLineDash(dash ? [5, 4] : []); ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke(); ctx.restore();
     const lp = toScreen(iso(x0, y1, z)); ctx.font = MONO(); const tw = ctx.measureText(label).width;
+    if (P) { const ys = q.map(p => p[1]); pill(q.reduce((s, p) => s + p[0], 0) / 4, dash && gs[0].j ? Math.max(...ys) + 14 : Math.min(...ys) - 14, label, col); return; }
     pill(lp[0] - tw / 2 - 14, lp[1], label, col);
   }
   /* Draw the bottom strip with WITHOUT or WITH and what that state shows.
@@ -535,7 +563,8 @@ function mountDCZoom(root, opts = {}) {
    * Uses: wrap(), the eased phase ph (> .5 means With).
    */
   function status(before, after) {                  // bottom strip: which state we are in, and what it means
-    const after_ = ph > .5, text = after_ ? after : before, col = after_ ? C.hide : C.hud, word = (opts.phaseWords || ['WITHOUT', 'WITH'])[after_ ? 1 : 0];
+    const after_ = ph > .5, text = after_ ? after : before; if (P) { P.push({t: 'status', body: text, on: after_}); return; }
+    const col = after_ ? C.hide : C.hud, word = (opts.phaseWords || ['WITHOUT', 'WITH'])[after_ ? 1 : 0];
     ctx.font = MONO(); const lab = Math.max(ctx.measureText('WITHOUT').width, ctx.measureText('WITH').width) + 26;
     const lines = wrap(text, W - 28 - lab - 20), h = PAD * 2 + lines.length * LH(), y = H - h - 14;
     ctx.fillStyle = 'rgba(13,14,16,.93)'; ctx.fillRect(14, y, W - 28, h); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(14.5, y + .5, W - 29, h - 1);
@@ -600,7 +629,7 @@ function mountDCZoom(root, opts = {}) {
       const ppl = [[-13.2, 6.6], [-12.4, 7.1], [-11.6, 6.5], [-10.8, 7.2], [-10, 6.6], [-12.8, 7.8], [-11.2, 7.9]];
       ppl.forEach(([x, y], k) => { const [sx, sy] = toScreen(iso(x, y, 0)), hit = on && k === 3; ctx.fillStyle = hit ? C.hide : C.ln;
         ctx.beginPath(); ctx.arc(sx, sy - 9, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(sx - 2.5, sy - 5, 5, 6); });
-      if (on) { const [sx, sy] = toScreen(iso(-10.8, 7.2, 0)); const t = '"Some of our chips aren\'t on the registry."'; ctx.font = MONO();
+      if (on) { const [sx, sy] = toScreen(iso(-10.8, 7.2, 0)); const t = P ? '"Some chips aren\'t registered."' : '"Some of our chips aren\'t on the registry."'; ctx.font = MONO();
         pill(sx + 14 + ctx.measureText(t).width / 2, sy - 30, t, C.hide); }
       status('Staff at the site know what is going on, but have no safe way to say so, and nobody asks them.',
         'A whistleblower programme and staff interviews. Anyone in on the secret might report it or slip up, and the more people involved, the more likely it is.');
@@ -666,5 +695,11 @@ function mountDCZoom(root, opts = {}) {
    */
   function setPhase(v) { phT = v ? 1 : 0; opts.onPhase && opts.onPhase(phT); }      // before / after, chosen by the player
   if (DEV || REG) cv.addEventListener('click', () => setPhase(!phT));
+  else {                                               // briefing on a phone: swipe the picture for Back / Next
+    let x0 = null, y0 = 0;
+    cv.addEventListener('touchstart', e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, {passive: true});
+    cv.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(stop + (dx < 0 ? 1 : -1)); }, {passive: true});
+  }
   return {go, show, setPhase, get stop() { return stop; }, count: STOPS.length};
 }

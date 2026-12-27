@@ -87,6 +87,35 @@ function gauge(p, w = 170) {
   return `<svg class="gauge" width="${w}" height="${w * 100 / 170}" viewBox="0 0 170 100" role="img" aria-label="${BANDS[b]} to catch"><g fill="none" stroke-width="14">${[0, 1, 2, 3, 4].map(arc).join('')}</g>
     <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="var(--txt)" stroke-width="2.5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="5" fill="var(--txt)"/></svg>`;
 }
+// Touch screens can't hover and phones have no room for side panels, so a few words and pieces differ there.
+const TOUCH = matchMedia('(hover: none)'), PHONE = matchMedia('(max-width: 760px)');
+/* Pick wording for the device.
+ * @param {string} mouse  wording for a mouse
+ * @param {string} touch  wording for a touch screen
+ * @returns {string}
+ */
+const say = (mouse, touch) => TOUCH.matches ? touch : mouse;
+/* On a phone, scroll to the result once it is drawn (it lands far below the button's place on the page). */
+function showResult() { const r = $('result'); if (r && PHONE.matches) r.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}); }
+/* The bar fixed to the bottom of a phone screen: what is left to spend, any error, and the main button.
+ * Hidden on wider screens by style.css.
+ * @param {string} left  HTML for the left side
+ * @param {string} button  HTML for the button
+ * @returns {string}  HTML
+ */
+const actionBar = (left, button) => `<div class="abar">${st.err ? `<div class="err" role="alert">${esc(st.err)}</div>` : ''}<div class="abar-r"><div class="abar-l">${left}</div>${button}</div></div>`;
+/* Show the data centre picture's text under it (phones only; desktop draws it inside the picture).
+ * @param {Object[]} items  from dczoom.js: {t: 'status' | 'card' | 'note' | 'label', ...}
+ * Uses: esc(), Array.map(). Order: what this state means, example readings, then the general explanation.
+ */
+function zoomPanel(items) {
+  const el = $('dcz-panel'); if (!el) return;
+  const of = t => items.filter(x => x.t === t);
+  el.innerHTML = of('status').map(x => `<p class="zp-s ${x.on ? 'on' : ''}">${esc(x.body)}</p>`).join('')
+    + of('label').map((x, i) => `<div class="zp-l"><span class="zp-n" style="color:${x.col}">${i + 1}</span><span><b>${esc(x.title)}</b> ${esc(x.body)}</span></div>`).join('')
+    + of('card').map(x => `<div class="zp-c">${x.rows.map(([a, c, b, d]) => `<div><span style="color:${c}">${esc(a.trim())}</span>${b ? `<span style="color:${d || c}">${esc(b)}</span>` : ''}</div>`).join('')}</div>`).join('')
+    + of('note').map(x => `<p class="dim">${esc(x.body)}</p>`).join('');
+}
 /* Escape text for safe use inside HTML.
  * @param {*} s
  * @returns {string}  & < > " replaced with HTML entities (String.replace with a regular expression)
@@ -276,7 +305,7 @@ async function runRed() {
   if (placed() < C.hidden_chips) { st.err = `Place all 5 chips first (${placed()} of 5 placed).`; render(); return; }
   st.busy = true; st.err = ''; render();
   try { st.red = await api('/api/prover', {layout: st.lay}); } catch (e) { st.err = e.message; }
-  st.busy = false; render();
+  st.busy = false; render(); if (st.red) showResult();
 }
 
 /* Drop a dragged coin onto a check.
@@ -331,7 +360,7 @@ async function runBlue() {
     st.last = await api('/api/verifier', {coins: st.coins});
     st.hist.push({est: st.last.estimate, layout: st.last.layout, why: st.last.why, singles: st.last.singles});
   } catch (e) { st.err = e.message; }
-  st.busy = false; render();
+  st.busy = false; render(); if (!st.err) showResult();
 }
 
 /* Load the debrief table for the current scenario.
@@ -566,10 +595,10 @@ function track(m, c) {
 function gameSteps(s) {
   const I = {...C.scenarios.int, ...C.rules.int};
   return [
-    {k: 'red', n: '01', t: 'Developer', c: 'p', d: `Hide 5 chips from the regulator. Pick a trick for each, then see whether today's checks catch you.`},
-    {k: 'res', also: ['blue'], n: '2a', t: 'Regulator – local', c: 'v', d: `Build your checks as a national regulator checking a company. A short pre-briefing first explains what you can spend.`},
-    {k: 'intro', also: ['iblue'], n: '2b', t: 'Regulator – international', c: 'i', d: `Do it again as ${I.verifier}, checking ${I.prover} under a treaty: fewer rights to inspect and a state that can tamper with its own chips, but spies on your side.`},
-    {k: 'debrief', n: '03', t: 'Debrief', c: '', d: 'Compare your local and international setups: which checks catch which tricks, where the gaps are, and why.'},
+    {k: 'red', n: '01', t: 'Developer', s: 'Developer', c: 'p', d: `Hide 5 chips from the regulator. Pick a trick for each, then see whether today's checks catch you.`},
+    {k: 'res', also: ['blue'], n: '2a', t: 'Regulator – local', s: 'Local', c: 'v', d: `Build your checks as a national regulator checking a company. A short pre-briefing first explains what you can spend.`},
+    {k: 'intro', also: ['iblue'], n: '2b', t: 'Regulator – international', s: 'International', c: 'i', d: `Do it again as ${I.verifier}, checking ${I.prover} under a treaty: fewer rights to inspect and a state that can tamper with its own chips, but spies on your side.`},
+    {k: 'debrief', n: '03', t: 'Debrief', s: 'Debrief', c: '', d: 'Compare your local and international setups: which checks catch which tricks, where the gaps are, and why.'},
   ];
 }
 /* Go to a stage; a regulator part opens its pre-briefing the first time (st.seenRes / st.seenIntro), then goes straight to the checks.
@@ -588,7 +617,7 @@ function stepCards(bar) {
   return gameSteps(S()).map((x, i) => {
     const on = st.stage === x.k || (x.also || []).includes(st.stage);
     return `<button class="step pnl ${x.c} ${on ? 'on' : ''}" style="view-transition-name:step-${i + 1}" onclick="goStep('${x.k}')"${on ? ' aria-current="step"' : ''}>
-    <span class="n mono">${x.n}</span><span class="t">${x.t}</span>${bar ? '' : `<span class="d">${x.d}</span>`}</button>`;
+    <span class="n mono">${x.n}</span>${bar ? `<span class="t" aria-label="${x.t}"><span class="t-long">${x.t}</span><span class="t-short">${x.s}</span></span>` : `<span class="t">${x.t}</span>`}${bar ? '' : `<span class="d">${x.d}</span>`}</button>`;
   }).join('');
 }
 
@@ -640,6 +669,7 @@ function zoomBox(mode, items) {
     <div class="dcz-tabs${mode === 'reg' ? ' chk' : ''}" id="dcz-tabs">${items.map((t, i) => `<button class="dcz-tab" onclick="zoomShow('${t.id}', true)"><span class="tnum${mode === 'reg' ? ' chk' : ''}">${i + 1}</span>${t.short}</button>`).join('')}</div>
     <div class="dcz-cap"><div class="dcz-capbar"><div><div class="t-title" id="dcz-tt"></div><div class="mono dim" id="dcz-lv" style="margin-top:2px"></div></div>
       <div class="seg${mode === 'reg' ? ' chk' : ''}" role="group" aria-label="${words.join(' or ')}"><button id="dcz-b0" onclick="zoomObj.setPhase(0)">${words[0]}</button><button id="dcz-b1" onclick="zoomObj.setPhase(1)">${words[1]}</button></div></div>
+      <div id="dcz-panel"></div>
       <details class="more"><summary>More detail</summary><div class="dim small" id="dcz-df"></div></details></div></div>`;
 }
 const REG_LEVEL = {reg: 'Facility and racks', pow: 'Facility', logs: 'AI chip (the log)', snap: 'AI chip (the run)', ins: 'Facility (the staff)', intel: 'Outside the facility'};
@@ -647,7 +677,7 @@ const REG_LEVEL = {reg: 'Facility and racks', pow: 'Facility', logs: 'AI chip (t
  * @param {string} id  trick or check id
  * @param {boolean} [stay]  if false, scroll the picture into view (scrollIntoView)
  */
-function zoomShow(id, stay) { if (!zoomObj) return; zoomObj.show(id); if (!stay) document.getElementById('dcz').scrollIntoView({behavior: 'smooth', block: 'center'}); }
+function zoomShow(id, stay) { if (!zoomObj) return; zoomObj.show(id); if (!stay) document.getElementById('dcz').scrollIntoView({behavior: 'smooth', block: PHONE.matches ? 'start' : 'center'}); }
 /* Start the zoom picture once render() has drawn its box.
  * Uses: window.mountDCZoom() (static/dczoom.js), checks(), C.tricks, ZOOM_TEXT / DEV_LEVEL / DEV_ZOOM_NOTE / REG_LEVEL (lookup objects).
  *
@@ -665,24 +695,26 @@ function zoomShow(id, stay) { if (!zoomObj) return; zoomObj.show(id); if (!stay)
 function mountZoom() {
   const box = document.getElementById('dcz');
   if (!box || box.dataset.on || !window.mountDCZoom) return;
-  box.dataset.on = 1;
+  box.dataset.on = 1; box.dataset.key = st.stage + st.sc;
+  // On a phone the tabs are one swipeable row: keep the chosen one in view.
+  const showTab = n => { const row = $('dcz-tabs'), b = row.children[n]; if (row.scrollWidth > row.clientWidth) row.scrollTo({left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: 'smooth'}); };
   const dev = box.dataset.mode === 'dev', reg = box.dataset.mode === 'reg';
   if (reg) {
     const items = checks();
-    const z = zoomObj = window.mountDCZoom(box, {checks: true, phaseWords: ['WITHOUT', 'WITH'],
+    const z = zoomObj = window.mountDCZoom(box, {checks: true, onPanel: zoomPanel, phaseWords: ['WITHOUT', 'WITH'],
       notes: Object.fromEntries(items.map((m, i) => [m.id, [`${i + 1} · ${m.name}`, m.one]])),
       onPhase: v => { $('dcz-b0').classList.toggle('on', !v); $('dcz-b1').classList.toggle('on', !!v); },
       onStop: n => { const m = items[n];
         $('dcz-tt').innerHTML = `<span class="tnum chk">${n + 1}</span>${m.name}`; $('dcz-lv').textContent = `Layer: ${REG_LEVEL[m.id] || ''} · ${m.ready === 'today' ? 'usable today' : C.readiness[m.ready].label.toLowerCase() + ' R&D'}`;
         $('dcz-df').innerHTML = `${m.limits || ''}`;
-        [...$('dcz-tabs').children].forEach((b, i) => b.classList.toggle('on', i === n)); }});
+        [...$('dcz-tabs').children].forEach((b, i) => b.classList.toggle('on', i === n)); showTab(n); }});
     return;
   }
-  const z = zoomObj = window.mountDCZoom(box, {hiding: dev, registry: dev, onPhase: v => { if ($('dcz-b0')) { $('dcz-b0').classList.toggle('on', !v); $('dcz-b1').classList.toggle('on', !!v); } }, notes: Object.fromEntries(C.tricks.map((t, i) => [t.id, [`${i + 1} · ${t.name}`, t.one]])), onStop: n => {
+  const z = zoomObj = window.mountDCZoom(box, {onPanel: zoomPanel, hiding: dev, registry: dev, onPhase: v => { if ($('dcz-b0')) { $('dcz-b0').classList.toggle('on', !v); $('dcz-b1').classList.toggle('on', !!v); } }, notes: Object.fromEntries(C.tricks.map((t, i) => [t.id, [`${i + 1} · ${t.name}`, t.one]])), onStop: n => {
     if (dev) {
       const t = C.tricks[n];
       $('dcz-tt').innerHTML = `<span class="tnum">${n + 1}</span>${t.name}`; $('dcz-lv').textContent = `Layer: ${DEV_LEVEL[t.id]}`; $('dcz-df').innerHTML = DEV_ZOOM_NOTE[t.id];
-      [...$('dcz-tabs').children].forEach((b, i) => b.classList.toggle('on', i === n));
+      [...$('dcz-tabs').children].forEach((b, i) => b.classList.toggle('on', i === n)); showTab(n);
       return;
     }
     zoomStop = n; const t = ZOOM_TEXT[n];
@@ -712,7 +744,7 @@ function annotateTerms(root) {
   root.querySelectorAll('.pnl, .bento > p, #w > p').forEach(card => {
     const seen = new Set();
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, {acceptNode: n =>
-      n.parentElement.closest('button, .tip, .term, .trk, svg, .t-title, .mono, th, .catch-t, script, [contenteditable="true"]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+      n.parentElement.closest('#dcz, button, .tip, .term, .trk, svg, .t-title, .mono, th, .catch-t, script, [contenteditable="true"]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
     const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
     nodes.forEach(node => {
       for (const [re, title, def] of TERMS) {
@@ -750,8 +782,20 @@ function showTip(el) {
   termTip.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
 }
 ['mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('[data-def]'); if (el) showTip(el); }));
-['mouseout', 'focusout'].forEach(ev => document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('[data-def]'); if (el) termTip.style.display = 'none'; }));
+['mouseout', 'focusout'].forEach(ev => document.addEventListener(ev, e => { const el = e.target.closest && e.target.closest('[data-def]'); if (el && !TOUCH.matches) termTip.style.display = 'none'; }));   // touch screens send a stray mouseout after a tap
 addEventListener('scroll', () => { termTip.style.display = 'none'; }, {passive: true});
+// Touch: tap a term or a check's step to open its note, tap it again or anywhere else to close it.
+const closeSteps = keep => document.querySelectorAll('.grp.show').forEach(g => { if (g !== keep) g.classList.remove('show'); });
+document.addEventListener('click', e => {
+  if (!TOUCH.matches) return;
+  const term = e.target.closest('[data-def]'), step = e.target.closest('.grp');
+  if (term) showTip(term);
+  closeSteps(step); if (step) step.classList.toggle('show');
+});
+document.addEventListener('touchstart', e => {
+  if (!e.target.closest('[data-def]')) termTip.style.display = 'none';
+  if (!e.target.closest('.grp')) closeSteps();
+}, {passive: true});
 
 /* Draw the step bar at the top while playing (nothing on the briefing).
  * Uses: stepCards(true), classList.toggle('playing').
@@ -789,9 +833,9 @@ function render() {
     h += `<div class="sec-h"></div>
       <div class="bento">
         <div class="pnl span6 dcz-wrap"><div class="t-title">What is a data centre</div><div class="dim small" style="margin:2px 0 10px">A brief introduction to compute, chips and workloads.</div>
-          <div id="dcz"><canvas class="dcz"></canvas>
+          <div id="dcz" data-mode="brief"><canvas class="dcz"></canvas>
             <div class="dcz-bar"><button class="dcz-b" id="dcz-bk" aria-label="Back">← Back</button><div class="dcz-dots" id="dcz-dots"><span></span><span></span><span></span><span></span></div><button class="dcz-b" id="dcz-nx">Next →</button><span class="mono dim" id="dcz-lv"></span></div>
-            <div class="dcz-cap"><div class="t-title" id="dcz-tt"></div><div class="dim small" id="dcz-df"></div></div></div>
+            <div class="dcz-cap"><div class="t-title" id="dcz-tt"></div><div class="dim small" id="dcz-df"></div><div id="dcz-panel"></div></div></div>
 </div>
       </div>
       <div class="sec-h big"><h2>The Game</h2></div>
@@ -816,28 +860,30 @@ function render() {
   if (st.stage === 'red') {
     const base = C.baseline[st.sc];
     h += mission('var(--amb)', [
-        'Drag your 5 illegal chips into different tricks, or tap a trick to add a chip. Each chip you place shows how much you rely on that trick to evade the rules.<span class="li-note">In reality, a developer would rarely use one trick per chip, and would likely use several tricks at once.</span>',
+        say('Drag your 5 illegal chips into different tricks, or tap a trick to add a chip.', 'Tap a trick to put one of your 5 illegal chips on it.') + ' Each chip you place shows how much you rely on that trick to evade the rules.<span class="li-note">In reality, a developer would rarely use one trick per chip, and would likely use several tricks at once.</span>',
         'Each trick says what you do and why it is hard to catch. If doing one too much makes it easier to catch, a <span style="color:var(--red)">red warning</span> says why.',
         `Press <b>Face the inspection</b>. This checks whether your tricks are effective against today's checks which include: ${Object.keys(base).map(id => M(id).name.toLowerCase()).join(', ')}.`],
       'hide the workloads you do not want the regulator to know about and avoid detection.', 'Hide 5 chips, then face the inspection.');
     const left = C.hidden_chips - placed();
     h += `<div class="pnl dcz-wrap"><div class="t-title">Where you could hide</div><div class="dim small" style="margin:2px 0 10px">Six tricks to hide compute, one at a time. Pick a number, then switch between <b style="font-weight:500">Without</b> and <b style="font-weight:500">With</b> the trick to see what the developer changes.</div>
         ${zoomBox('dev', C.tricks)}</div>`;
-    h += `<div class="bgrid"><aside class="side"><div class="pnl tray side-tray"><div class="tray-row"><div><div class="mono" style="color:var(--amb)">Your chips to hide · ${left} of 5 left</div>
-        <div class="small dim">${left ? 'Drag each chip onto a trick on the right, or press + on it.' : 'All 5 placed. Drag a chip back here, or press − on a trick, to change your plan.'}</div></div>
+    h += `<div class="bgrid"><aside class="side side-dev"><div class="pnl tray side-tray"><div class="tray-row"><div><div class="mono" style="color:var(--amb)">Your chips to hide · ${left} of 5 left</div>
+        <div class="small dim">${left ? say('Drag each chip onto a trick on the right, or press + on it.', 'Tap + on a trick to put a chip on it.') : say('All 5 placed. Drag a chip back here, or press − on a trick, to change your plan.', 'All 5 placed. Tap − on a trick to change your plan.')}</div></div>
         <div class="bin tray-bin" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'tray')">${Array.from({length: left}, () => chipI('tray')).join('') || '<span class="dim small" style="padding:6px">All placed</span>'}</div></div></div></aside><div class="bmain">
       <div class="tlist">${C.tricks.map(t => { const n = st.lay[t.id] || 0; return `<div class="pnl trick" style="margin:0">
         <div class="trick-hd"><div><div class="c-title"><span class="tnum">${C.tricks.indexOf(t) + 1}</span>${t.name}</div><button class="showme" onclick="zoomShow('${t.id}')">Show me ↑</button></div>
           <div class="pm"><button onclick="remChip('${t.id}')" ${n ? '' : 'disabled'} aria-label="Take a chip off ${t.name}">−</button><span class="pm-n">${n}</span><button onclick="addChip('${t.id}')" ${left ? '' : 'disabled'} aria-label="Put a chip on ${t.name}">+</button></div></div>
-        <div class="bin drop ${n ? 'has' : ''}" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'${t.id}')">${Array.from({length: n}, () => chipI(t.id)).join('')}${left ? `<span class="slot" onclick="addChip('${t.id}')" title="Add a chip">+</span>${n ? '' : '<span class="hint">Drag a chip here</span>'}` : ''}</div>
+        <div class="bin drop ${n ? 'has' : ''}" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropChip(event,'${t.id}')"${left ? ` onclick="addChip('${t.id}')"` : ''}>${Array.from({length: n}, () => chipI(t.id)).join('')}${left ? `<span class="slot" title="Add a chip">+</span>${n ? '' : `<span class="hint">${say('Drag a chip here', 'Tap to add a chip')}</span>`}` : ''}</div>
         ${C.riskfrom.dom[t.id] && n >= C.riskfrom.dom[t.id] ? `<div class="gr r crowd" role="status"><b>Riskier the more you do this</b>${C.risk[t.id]}</div>` : ''}</div>`; }).join('')}</div>`
-      + err() + `<button class="go amb" onclick="runRed()" style="margin-top:12px">${st.busy ? `Running ${C.runs} simulated audits…` : `Face the inspection (${placed()}/5 placed)`}</button>`;
+      + err() + `<button class="go amb run" onclick="runRed()" style="margin-top:12px">${st.busy ? `Running ${C.runs} simulated audits…` : `Face the inspection (${placed()}/5 placed)`}</button>`;
     if (!st.red && !st.busy) h += `<div class="empty">${window.ILL.emptyInspection()}<div class="t-title">No inspection yet</div><div class="small">Place all 5 chips, then face the inspection to see whether today's checks catch you.</div></div>`;
     if (st.red) {
-      h += `<div class="pnl amb" style="margin-top:12px"><div class="mono" style="color:var(--amb)">Inspection result</div>${outcome(st.red, 'p')}<div class="small" style="margin-top:10px">${inspectLink(st.red.layout)}</div></div>
+      h += `<div class="pnl amb" id="result" style="margin-top:12px"><div class="mono" style="color:var(--amb)">Inspection result</div>${outcome(st.red, 'p')}<div class="small" style="margin-top:10px">${inspectLink(st.red.layout)}</div></div>
         <button class="go" onclick="go('res')">Now switch sides</button>`;
     }
-    h += `</div></div>`;   // end .bmain / .bgrid
+    h += `</div></div>`;
+    if (!st.red) h += actionBar(`<span class="abar-chips" aria-hidden="true">${Array.from({length: C.hidden_chips}, (_, i) => `<i class="${i < left ? 'f' : ''}"></i>`).join('')}</span><span>${left ? `${left} of ${C.hidden_chips} chips left` : 'All chips placed'}</span>`,
+      `<button class="go amb${left ? ' wait' : ''}" onclick="runRed()">${st.busy ? 'Running audits…' : 'Face the inspection'}</button>`);   // end .bmain / .bgrid
   }
 
   if (st.stage === 'res') {
@@ -848,8 +894,8 @@ function render() {
       `A developer in your country is training an AI model on 10 chips. The rule caps an unreported run at 5, so it will try to hide the other 5. This is your jurisdiction: you can walk into any data centre, read any log and question any employee. No other government has to agree, and nothing has to stay secret from you. Your only job is to <b>catch the evasion.</b>`,
       ['<b>Your budget.</b> How coins buy checks, step by step.', '<b>R&amp;D risk.</b> Why some checks may not work when you need them.'],
       `the Developer sees your setup, tries all ${C.layouts} ways of hiding its 5 chips and picks the one you're least likely to catch. Your score is the chance you catch it anyway.`);
-    h += `<div class="pnl"><div class="t-title">${num(1)}Your budget: ${s.coins} coins</div><div class="dim small" style="margin-top:4px">Coins are money for equipment, staff and development. Spend them by pressing + on a check, or dragging a coin onto it.</div><div style="margin-top:6px">${Array.from({length: s.coins}, () => '<span class="coin"></span>').join('')}</div>
-        <div class="dim small" style="margin-top:12px">Each check has 3 steps. A step switches on, and turns green, once all its coins are in. Hover over or tap any step to see exactly what it does and costs. Example: attested chip logs with 7 coins in, so the technology is developed and steps 1 and 2 are on.</div><div>${track(ex, 7)}</div></div>
+    h += `<div class="pnl"><div class="t-title">${num(1)}Your budget: ${s.coins} coins</div><div class="dim small" style="margin-top:4px">Coins are money for equipment, staff and development. ${say('Spend them by pressing + on a check, or dragging a coin onto it.', 'Spend them by tapping + on a check.')}</div><div style="margin-top:6px">${Array.from({length: s.coins}, () => '<span class="coin"></span>').join('')}</div>
+        <div class="dim small" style="margin-top:12px">Each check has 3 steps. A step switches on, and turns green, once all its coins are in. ${say('Hover over or tap', 'Tap')} any step to see exactly what it does and costs. Example: attested chip logs with 7 coins in, so the technology is developed and steps 1 and 2 are on.</div><div>${track(ex, 7)}</div></div>
       <div class="pnl"><div class="t-title">${num(2)}R&amp;D risk: some methods need more development</div><div class="dim small" style="margin-top:4px">Some verification methods have not been fully developed and require more R&amp;D before they can be deployed effectively. However, investment in these methods may not always be successful.</div><div class="rd-odds">${[['near', 6], ['rd', 3]].map(([k, n]) => { const ok = Math.round(100 * (n - 1) / n); return `<div class="rd-row"><div style="font-weight:500">${C.readiness[k].label}</div>
           <div><div class="rd-bar"><div class="ok" style="width:${ok}%">Works ${ok}%</div><div class="x">Fails ${100 - ok}%</div></div></div></div>`; }).join('')}
           <div class="rd-row"><div></div><div class="rd-scale"><span>0%</span><span>50%</span><span>100%</span></div></div>
@@ -870,10 +916,10 @@ function render() {
         <div class="dim small" style="margin-top:8px">The more a check reveals about ${s.prover}'s models, data or chips, the more keys it costs. Inspections and staff interviews cost the most. Attested chip logs and proof of training only prove a claim, so they cost less, which is a big part of why research into them matters. National intelligence needs no permission at all, but its findings count as suspicion, not proof.</div></div>
       <div class="pnl"><div class="t-title">${num(2)}Additional difficulties of international verification</div>
         <div class="dim small" style="margin-top:4px">When the developer is a government, it controls the hardware, the infrastructure and its own people. That gives it ways to get around checks that a company does not have.</div>
-        <table class="cm rev-t diff-t" style="margin-top:8px"><tr><th></th><th class="mono">At home</th><th class="mono" style="color:var(--vio)">Between countries</th></tr>
-          <tr><td class="r"><b style="font-weight:500">Tampering</b></td><td>A company can't break a chip's security or fake a power meter.</td><td>A state controls its own chips and grid. Some forged seals and meter readings get through.</td></tr>
-          <tr><td class="r"><b style="font-weight:500">Keeping quiet</b></td><td>Staff can report safely, and interviews catch slips.</td><td>Reporting on your own government is far riskier, so staff rarely talk.</td></tr>
-          <tr><td class="r"><b style="font-weight:500">The registry</b></td><td>Filled from chip sellers' sales records.</td><td>The state keeps its own list. You cross-check it against chipmakers' shipment records.</td></tr></table></div>
+        <table class="cm rev-t diff-t" style="margin-top:8px"><tr class="cov-h"><th></th><th class="mono">At home</th><th class="mono" style="color:var(--vio)">Between countries</th></tr>
+          <tr><td class="r"><b style="font-weight:500">Tampering</b></td><td data-l="At home">A company can't break a chip's security or fake a power meter.</td><td data-l="Between countries">A state controls its own chips and grid. Some forged seals and meter readings get through.</td></tr>
+          <tr><td class="r"><b style="font-weight:500">Keeping quiet</b></td><td data-l="At home">Staff can report safely, and interviews catch slips.</td><td data-l="Between countries">Reporting on your own government is far riskier, so staff rarely talk.</td></tr>
+          <tr><td class="r"><b style="font-weight:500">The registry</b></td><td data-l="At home">Filled from chip sellers' sales records.</td><td data-l="Between countries">The state keeps its own list. You cross-check it against chipmakers' shipment records.</td></tr></table></div>
       <div class="pnl"><div style="font-weight:500">Same budget</div><div class="dim small">You still have ${s.coins} coins, and methods that need R&amp;D still fail 1 time in 6 (nearer-term) or 1 time in 3 (longer-term).</div></div>
       <button class="go" style="margin-top:6px;border-color:var(--vio);color:var(--vio)" onclick="go('iblue')">Build ${s.verifier}'s checks</button>`;
   }
@@ -884,8 +930,8 @@ function render() {
       : `<div class="sec-h"><button class="back" onclick="go('res')">Review the pre-briefing</button></div>`);
     const left = s.coins - spent(), ku = keysUsed(st.coins);
     h += mission('var(--blu)', [
-        `Spend your <b style="font-weight:500">${s.coins} coins</b> on checks. Press + or drag a coin onto a check.`,
-        'Each check has 3 steps. A step switches on once it is fully paid. <b style="font-weight:500">Hover over a step</b> to see what it does.',
+        `Spend your <b style="font-weight:500">${s.coins} coins</b> on checks. ${say('Press + or drag a coin onto a check.', 'Tap + on a check to add a coin.')}`,
+        `Each check has 3 steps. A step switches on once it is fully paid. <b style="font-weight:500">${say('Hover over a step', 'Tap a step')}</b> to see what it does.`,
         `Press <b style="font-weight:500">Run the audit</b>. ${s.Prover} sees your setup, tries every way of hiding its 5 chips, and picks the one you're least likely to catch.`],
       `raise the chance that ${s.prover} gets caught. Move coins around and try again as often as you like.`, 'Spend coins on checks, then run the audit.');
     h += `<div class="pnl dcz-wrap"><div class="t-title">Where each check looks</div><div class="dim small" style="margin:2px 0 10px">The same data centre, one check at a time. Pick a number, then switch between <b style="font-weight:500">Without</b> and <b style="font-weight:500">With</b> to see what the check catches.</div>${zoomBox('reg', checks())}</div>`;
@@ -897,15 +943,15 @@ function render() {
     checks().forEach(m => {
       const c = st.coins[m.id] || 0, L = levelOf(m.id, c);
       h += `<div class="pnl chk ${L ? 'live' : ''}" style="--cc:${CC(m)}" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropCoin(event,'${m.id}')">
-        <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div class="c-title"><span class="tnum chk">${checks().findIndex(x => x.id === m.id) + 1}</span>${m.name}${readiness(m)}</div><button class="showme" onclick="zoomShow('${m.id}')">Show me ↑</button><details class="more"><summary>Explanation</summary><div class="dim small">${m.one}</div></details></div>
-        <button onclick="remCoin('${m.id}')" aria-label="Take a coin back from ${m.name}">−</button><button onclick="addCoin('${m.id}')" style="color:var(--blu)" aria-label="Add a coin to ${m.name}">+</button></div>
+        <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div class="c-title"><span class="tnum chk">${checks().findIndex(x => x.id === m.id) + 1}</span>${m.name}${readiness(m)}</div><button class="showme" onclick="zoomShow('${m.id}')">Show me ↑</button><details class="more" data-k="${m.id}"><summary>Explanation</summary><div class="dim small">${m.one}</div></details></div>
+        <button class="cbtn" onclick="remCoin('${m.id}')" aria-label="Take a coin back from ${m.name}">−</button><button class="cbtn" onclick="addCoin('${m.id}')" style="color:var(--blu)" aria-label="Add a coin to ${m.name}">+</button></div>
         <div>${track(m, c)}</div></div>`;
     });
-    h += `<button class="go" onclick="runBlue()" style="margin-top:8px">${st.busy ? `Trying all ${C.layouts} hiding plans…` : 'Run the audit'}</button>`;
+    h += `<button class="go run" onclick="runBlue()" style="margin-top:8px">${st.busy ? `Trying all ${C.layouts} hiding plans…` : 'Run the audit'}</button>`;
     if (!st.last && !st.busy) h += `<div class="empty">${window.ILL.emptyAudit()}<div class="t-title">No audit yet</div><div class="small">Spend your coins, then run the audit. ${s.Prover} will pick the plan you are least likely to catch.</div></div>`;
     if (st.last) {
       const X = st.last;
-      h += `<div class="pnl amb" style="margin-top:12px">
+      h += `<div class="pnl amb" id="result" style="margin-top:12px">
         ${X.development.length ? `<div class="small" style="margin-bottom:8px">Development results: ${X.development.map(x => `${x.name} ${x.ok ? '<span style="color:var(--grn)">worked</span>' : '<span style="color:var(--red)">failed, so it was not deployed</span>'}`).join(' · ')}</div>` : ''}
         <div class="mono" style="color:var(--amb)">Developer's move</div>
         <div style="margin:2px 0 10px">${s.Prover} tried all ${C.layouts} hiding plans and chose <span style="color:var(--amb)">${layTxt(X.layout)}</span>.</div>
@@ -920,6 +966,8 @@ function render() {
     h += st.stage === 'blue'
       ? `<div class="next"><div><div class="mono">Next</div><div class="small dim">Do it again as ${C.scenarios.int.verifier}, checking ${C.scenarios.int.prover} under a treaty.</div></div><button class="go" style="border-color:var(--vio);color:var(--vio)" onclick="goPart('int')">2b Regulator – international →</button></div>`
       : `<div class="next"><div><div class="mono">Next</div><div class="small dim">Compare your two setups and see which checks catch which tricks.</div></div><button class="go" style="border-color:var(--grn);color:var(--grn)" onclick="go('debrief')">Debrief →</button></div>`;
+    h += actionBar(`<span><b>${left}</b> of ${s.coins} coins left</span>${s.keys !== null ? `<span class="abar-k"><b>${s.keys - ku}</b> of ${s.keys} keys left</span>` : ''}`,
+      `<button class="go" onclick="runBlue()">${st.busy ? 'Trying all plans…' : 'Run the audit'}</button>`);
   }
 
   if (st.stage === 'debrief') {
@@ -935,15 +983,21 @@ function render() {
     else {
       const cv = st.cov, word = p => p >= .65 ? ['y'] : p >= .15 ? ['s'] : ['n'];
       h += `<div class="pnl"><div class="mono" style="margin-bottom:6px">What this shows</div><ul class="cl">${cv.takeaways.map(x => `<li><span class="small">${esc(x)}</span></li>`).join('')}</ul></div>
-        <table class="cm"><colgroup><col style="width:20%">${cv.checks.map(() => '<col>').join('')}<col style="width:10%"></colgroup>
-        <tr><th style="text-align:left;padding-left:4px">Trick (all 5 chips)</th>${cv.checks.map(id => `<th title="${M(id).name}" style="color:${CC(M(id))}">${M(id).short}</th>`).join('')}<th style="color:var(--blu)">Your ${st.sc === 'int' ? 'international' : 'local'} setup</th></tr>
-        ${cv.rows.map(r => `<tr><td class="r">${r.name}</td>${cv.checks.map(id => { const [w] = word(r.cells[id]); return `<td class="${w}">${bar5(r.cells[id], 1)}<div class="cm-w">${BANDS[bandOf(r.cells[id])]}</div></td>`; }).join('')}${r.yours !== undefined ? (() => { const [w] = word(r.yours); return `<td class="${w}" style="border-left:1px solid var(--blu)">${bar5(r.yours, 1)}<div class="cm-w">${BANDS[bandOf(r.yours)]}</div></td>`; })() : '<td class="n" style="border-left:1px solid var(--blu)">–</td>'}</tr>`).join('')}</table>
+        <table class="cm cov"><colgroup><col style="width:20%">${cv.checks.map(() => '<col>').join('')}<col style="width:10%"></colgroup>
+        <tr class="cov-h"><th style="text-align:left;padding-left:4px">Trick (all 5 chips)</th>${cv.checks.map(id => `<th title="${M(id).name}" style="color:${CC(M(id))}">${M(id).short}</th>`).join('')}<th style="color:var(--blu)">Your ${st.sc === 'int' ? 'international' : 'local'} setup</th></tr>
+        ${cv.rows.map(r => `<tr><td class="r">${r.name}</td>${cv.checks.map(id => { const [w] = word(r.cells[id]); return `<td class="${w}" data-l="${M(id).short}">${bar5(r.cells[id], 1)}<div class="cm-w">${BANDS[bandOf(r.cells[id])]}</div></td>`; }).join('')}${r.yours !== undefined ? (() => { const [w] = word(r.yours); return `<td class="${w} yours" data-l="Your ${st.sc === 'int' ? 'international' : 'local'} setup" style="border-left:1px solid var(--blu)">${bar5(r.yours, 1)}<div class="cm-w">${BANDS[bandOf(r.yours)]}</div></td>`; })() : `<td class="n yours" data-l="Your ${st.sc === 'int' ? 'international' : 'local'} setup" style="border-left:1px solid var(--blu)">–</td>`}</tr>`).join('')}</table>
         <div class="dim small" style="margin-top:8px">Each check works alone at step 2. For tampered or withheld logs, each check is shown against the form it can see: attested logs catch edited logs, registry inspections catch withheld ones. The last column is your setup from the latest ${st.sc === 'int' ? 'international' : 'local'} regulator round, with all its checks working together.</div>`;
       if (st.hist.length) h += `<div class="mono" style="margin:18px 0 6px">Plans the developer used in each round</div>` + st.hist.map((x, i) => `<div class="pnl"><div>Round ${i + 1}: <span style="color:var(--amb)">${layTxt(x.layout)}</span></div><div class="dim small">${bandWord(x.est.any)}.</div></div>`).join('');
       h += `<p class="small" style="margin-top:14px">More: <a href="/about">About the game, its sources and assumptions</a></p>`;
     }
   }
-  const w = $('w'); w.innerHTML = h; w.classList.toggle('busy', st.busy); w.classList.toggle('sc-int', st.stage === 'intro' || st.stage === 'iblue');
+  const w = $('w'), z = $('dcz'), key = st.stage + st.sc;
+  // Same screen as before: keep the running picture (and its chosen tab) and any open explanations, instead of restarting them on every tap.
+  const same = w.dataset.key === key, open = same ? [...w.querySelectorAll('details[data-k][open]')].map(d => d.dataset.k) : [];
+  w.innerHTML = h; w.dataset.key = key;
+  if (same && z && z.dataset.on && z.dataset.key === key && $('dcz')) $('dcz').replaceWith(z);
+  open.forEach(k => { const d = w.querySelector(`details[data-k="${k}"]`); if (d) d.open = true; });
+  w.classList.toggle('busy', st.busy); w.classList.toggle('sc-int', st.stage === 'intro' || st.stage === 'iblue');
   if (window.ILL && window.ILL.fit) window.ILL.fit(w);  // crop each drawing to its content
   annotateTerms(w);  // dotted terms with definitions
   mountZoom();

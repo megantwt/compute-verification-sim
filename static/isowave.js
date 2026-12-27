@@ -21,6 +21,7 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   }
   const ro = new ResizeObserver(size); ro.observe(cv);
+  let onScreen = true; new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; }).observe(cv);   // saves battery
   box.addEventListener('pointerenter', () => { hoverTarget = 1; });
   box.addEventListener('pointerleave', () => { hoverTarget = 0; });
 
@@ -39,7 +40,7 @@
    */
   function frame(now) {
     requestAnimationFrame(frame);
-    if (root.dataset.herovis === 'off' || !W) return;
+    if (root.dataset.herovis === 'off' || !W || !onScreen) return;
     const cs = getComputedStyle(root);
     const moving = root.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
