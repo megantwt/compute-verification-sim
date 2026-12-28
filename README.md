@@ -66,7 +66,7 @@ Expected output: `19 passed`.
 - The front page shows the title, one question and an animated wave that reacts to the pointer. Press **Start** (or **Skip to the game** to jump to the list of stages).
 - The introduction has three parts, shown as three dots at the top: **Basics**, **Context** and **Game**. It shows one idea per screen. Press **Next →** and **← Back** (or the arrow keys); the small dots between the buttons show where you are in the current part.
 - **Basics**: one zoomable picture. It starts at the network (a laptop and phone, a subsea cable and a data centre), then zooms into the facility, a rack, a server, and a single AI chip with the training run and log it keeps.
-- **Context**: three cards on one page (how frontier AI is trained, regulations, and compute verification methods). **Next →** moves the highlight from card to card.
+- **Context**: three cards on one page (how frontier AI is trained, regulations, and compute verification methods). **Next →** moves the highlight from card to card (on a phone, one card per screen).
 - **Game**: the scenario (a model the rule does not catch and one it does), the two actors, and the four stages. Press **Play**.
 
 Once you are playing, the tabs at the top move between stages; **00 Briefing** reopens the introduction. Words with a dotted underline (such as *registry* or *attested chip logs*) show a definition when you hover over or tap them.

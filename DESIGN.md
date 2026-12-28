@@ -89,7 +89,7 @@ The Regulator's turn is the same, except that `audit.verifier_audit()` first che
 
 **Alternatives.** (a) One long briefing page with everything on it and Play at the bottom, which is what an earlier version had. (b) No introduction: start in the Developer stage and explain as you go.
 
-**Trade-offs.** The long page made a new player scroll past a lot of text before anything happened, and the Play button was easy to miss. Dropping the introduction altogether would lose the policymaker audience, who need to know what a chip and a training run are before the Developer stage makes sense. One idea per screen costs more clicks (eleven screens), so the front page has a Skip link, the three dots at the top jump between parts, and the introduction stays available from the Briefing tab. The Context part keeps its three cards on one page and moves a highlight between them, because they are read as one argument.
+**Trade-offs.** The long page made a new player scroll past a lot of text before anything happened, and the Play button was easy to miss. Dropping the introduction altogether would lose the policymaker audience, who need to know what a chip and a training run are before the Developer stage makes sense. One idea per screen costs more clicks (eleven screens), so the front page has a Skip link, the three dots at the top jump between parts, and the introduction stays available from the Briefing tab. On a laptop the Context part keeps its three cards on one page and moves a highlight between them, because they are read as one argument; on a phone, where three cards do not fit, it shows one card per screen so the progress line stays in view.
 
 ### 7. One page for laptops and phones
 

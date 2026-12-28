@@ -685,9 +685,11 @@ button, a, summary, .grp, .bin, .term { touch-action: manipulation; }
   /* data centre picture: tabs in one swipeable row, picture, switch, then the words */
   canvas.dcz { height: clamp(220px, 64vw, 300px); }
   #dcz { display: flex; flex-direction: column; }
-  .dcz-tabs { order: -1; flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--t-pad) * -1) 12px; padding: 0 var(--t-pad); position: relative; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .dcz-tabs::-webkit-scrollbar { display: none; }
-  .dcz-tab { flex: none; min-height: 44px; padding: 0 14px 0 9px; white-space: nowrap; }
+  /* The numbered buttons: two per row, all visible at once (a single swipeable row cut the later ones off at the screen's edge). */
+  .dcz-tabs { order: -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+  .dcz-tab { min-height: 44px; padding: 6px 10px 6px 8px; border-radius: 14px; text-align: left; line-height: 1.25; }
+  .dcz-tab .tnum { flex: none; }
+  @media (max-width: 360px) { .wrap .dcz-tab { font-size: 12.5px !important; padding-right: 6px; gap: 5px; } }
   .dcz-capbar { flex-direction: column; align-items: stretch; margin-top: 6px; }
   .dcz-capbar .seg { display: flex; } .dcz-capbar .seg button { flex: 1; min-height: 42px; }
   .dcz-bar { flex-wrap: wrap; justify-content: space-between; } .dcz-b { min-height: 44px; white-space: nowrap; } #dcz[data-mode="brief"] canvas { touch-action: pan-y; }
@@ -797,6 +799,6 @@ html.intro-on #w { flex: 1; display: flex; flex-direction: column; }
   .front .hook { margin: 8px 0 18px; } .front .skip { margin: 6px 0 0; min-height: 44px; }
   #stage { justify-content: flex-start; } .ifoot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); } .ifoot .go { min-width: 118px; }
   .pnl.zoomcard { padding: 16px; } .pnl.zoomcard canvas.dcz { height: 200px; }
-  .ictx { grid-template-columns: 1fr; gap: 12px; } .ictx .pnl { scroll-margin: 90px 0; }
+  .ictx { grid-template-columns: 1fr; gap: 12px; } .ictx.solo .pnl { opacity: 1; padding: 20px 18px 22px; } .ictx.solo .pnl .illus { filter: none; height: 110px; }
   .duo { grid-template-columns: 1fr; gap: 12px; }
 }

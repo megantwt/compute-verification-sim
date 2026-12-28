@@ -1061,7 +1061,8 @@ function introSwap(html, dir) {
  *   dots between Back and Next: one per screen in this part; the Next button reads Play on the last screen
  *   screens 1-5:  if the picture is not running: put the card on the stage and start it at stop n - 1
  *                 else: move its camera to stop n - 1 (the picture zooms); then set the caption
- *   screens 6-8:  put the three cards on the stage once; highlight card n - 6 (on a phone, scroll it into view)
+ *   screens 6-8:  on a laptop: put the three cards on the stage once and highlight card n - 6
+ *                 on a phone: show card n - 6 alone, sliding in like the other screens
  *   screen 9:     the scenario: the rule, a model it does not catch, a model it does
  *   screen 10:    the two actors
  *   screen 11:    the four stages
@@ -1083,9 +1084,12 @@ function introShow(was) {
     } else if (was !== n) introZoom.go(n - 1);
     $('zt').textContent = 'Layer ' + ZOOM_TEXT[n - 1][0]; $('zd').innerHTML = ZOOM_TEXT[n - 1][2];
   } else if (n <= 8) {
-    if (!$('ictx')) introSwap(`<div class="ictx" id="ictx">${INTRO_CONTEXT.map(([ill, t, d]) => `<div class="pnl">${I[ill]()}<div class="t-title">${t}</div><div class="dim small">${d}</div></div>`).join('')}</div>`, dir);
-    [...$('ictx').children].forEach((c, i) => c.classList.toggle('on', i === n - 6));
-    if (PHONE.matches) { $('ictx').children[n - 6].scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); return; }
+    const cardHtml = ([ill, t, d]) => `<div class="pnl">${I[ill]()}<div class="t-title">${t}</div><div class="dim small">${d}</div></div>`;
+    if (PHONE.matches) introSwap(`<div class="ictx solo">${cardHtml(INTRO_CONTEXT[n - 6])}</div>`, dir);   // a phone shows one card per screen, so the progress line stays in view
+    else {
+      if (!$('ictx')) introSwap(`<div class="ictx" id="ictx">${INTRO_CONTEXT.map(cardHtml).join('')}</div>`, dir);
+      [...$('ictx').children].forEach((c, i) => c.classList.toggle('on', i === n - 6));
+    }
   } else if (n === 9) introSwap(`${head('The Scenario')}
     <p style="margin:0 0 16px">In this simulation, imagine that the law requires models trained on more than 5 chips (illustrative of a compute threshold) to comply with additional notification and disclosure obligations.</p>
     <div class="duo scene">
