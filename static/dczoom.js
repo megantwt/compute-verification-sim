@@ -20,8 +20,6 @@ function mountDCZoom(root, opts = {}) {
   const cv = root.querySelector('canvas'), ctx = cv.getContext('2d');
   const C = {bg: '#0d0e10', ln: '#cfcdc4', dim: '#4a4945', f0: '#111215', f1: '#16171a', f2: '#1c1d21', led: '#8a8880', chip: '#e8e6df', chipF: '#e8e6df', txt: '#b4b2a9', hud: '#f1efe8', exp: '#8a8880', gpu: '#85B7EB', cpu: '#EF9F27', hide: '#F0997B'};
   const DEV = !!opts.hiding, REG = !!opts.checks, BRIEF = !DEV && !REG;   // briefing, Developer page, Regulator page
-  const NET = BRIEF && !!opts.network, O = NET ? 1 : 0;      // briefing with the extra first stop (the network); O shifts the other stops along by one
-  const NETC = matchMedia('(max-width: 760px)').matches ? [-66, 66] : [-100, 100], NETH = 15;   // network stop: centre and half-width of the device shore (world units); nearer on a phone, so everything is larger
   const K = Math.cos(Math.PI / 6), S0 = 12;                  // base: 1 world unit = 12px at zoom 1
   /* Project a 3D point to 2D isometric screen coordinates.
    * @param {number} x, y, z  world position (z = height, default 0)
@@ -281,45 +279,6 @@ function mountDCZoom(root, opts = {}) {
    * @param {number} [pad=1]  extra margin factor
    * @returns {Object}  {cx, cy, w, h}
    */
-  /* The subsea cable's path, in projected (screen-space, before the camera) coordinates.
-   * @returns {Object}  {a: shore corner by the devices, b: the data centre's corner, dip: how far the cable sinks, mid: its lowest point}
-   */
-  function netCable() { const a = iso(NETC[0] + NETH, NETC[1] - NETH), b = iso(-22, 22), dip = (b[0] - a[0]) * .26; return {a, b, dip, mid: [(a[0] + b[0]) / 2, a[1] + dip * .75]}; }
-  /* Draw the network scene (briefing only): a shore with a laptop and a phone, the sea, and a cable to the data centre.
-   * It fades out as the camera zooms in to the data centre, so the same picture carries on into the next stop.
-   * Uses: iso(), poly(), netCable(), zoomFor(), the camera's current zoom.
-   *
-   * Pseudocode:
-   *   alpha = 1 at the network stop's zoom, 0 at the facility stop's zoom; if alpha is 0: return
-   *   draw the shore slab, the laptop (base + screen) and the phone
-   *   draw the seabed curve, three rows of waves, then the cable as a moving dashed line
-   */
-  function drawNet() {
-    const zn = zoomFor(NETSTOP), zf = zoomFor(BASE[0]), al = Math.max(0, Math.min(1, (zf - zoom) / (zf - zn) * 1.6));
-    if (al < .01) return;
-    const [cx0, cy0] = NETC, h = NETH, q = pts => pts.map(p => iso(...p)), blue = 'rgba(133,183,235,.16)';
-    const slab = (x, y, z, w, d, ht, top) => { const p = boxPts(x, y, z, w, d, ht); poly(p.left, C.f1, C.ln); poly(p.right, C.f2, C.ln); poly(p.top, top || C.f0, C.ln); };
-    ctx.save(); ctx.globalAlpha = al; ctx.lineWidth = 1 / zoom;
-    const {a, b, dip} = netCable(), drop = 1.4 * S0;
-    // seabed, then waves that get shorter with depth
-    ctx.strokeStyle = C.dim; ctx.beginPath(); ctx.moveTo(a[0], a[1] + drop); ctx.bezierCurveTo(a[0] + (b[0] - a[0]) * .2, a[1] + dip + drop * 2, b[0] - (b[0] - a[0]) * .2, a[1] + dip + drop * 2, b[0], b[1] + drop); ctx.stroke();
-    [[.02, .55], [.1, .35], [.2, .22]].forEach(([inset, o], i) => { const x0 = a[0] + (b[0] - a[0]) * inset, x1 = b[0] - (b[0] - a[0]) * inset, y = a[1] + (2.4 + i * 2.6) * S0;
-      ctx.globalAlpha = al * o; ctx.strokeStyle = C.gpu; ctx.beginPath(); for (let x = x0; x <= x1; x += S0 * .5) { const yy = y + Math.sin((x - x0) / (S0 * 1.1)) * S0 * .45; x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke(); });
-    ctx.globalAlpha = al;
-    slab(cx0 - h, cy0 - h, -1.4, h * 2, h * 2, 1.4);                                   // the shore
-    slab(cx0 - 9, cy0 - 3, 0, 13, 9, .5);                                              // laptop base
-    poly(q([[cx0 - 9, cy0 - 3, .5], [cx0 + 4, cy0 - 3, .5], [cx0 + 4, cy0 - 3, 9.5], [cx0 - 9, cy0 - 3, 9.5]]), C.f2, C.ln);          // laptop lid
-    poly(q([[cx0 - 8, cy0 - 3, 1.5], [cx0 + 3, cy0 - 3, 1.5], [cx0 + 3, cy0 - 3, 8.5], [cx0 - 8, cy0 - 3, 8.5]]), blue, C.gpu);       // its screen
-    slab(cx0 + 6, cy0 + 4, 0, 4.5, 8, .4);                                             // phone
-    poly(q([[cx0 + 6.6, cy0 + 4.8, .4], [cx0 + 9.9, cy0 + 4.8, .4], [cx0 + 9.9, cy0 + 11.2, .4], [cx0 + 6.6, cy0 + 11.2, .4]]), blue, C.gpu);
-    // the cable: from the laptop, over the shore's edge, along the seabed and up to the data centre
-    const s0 = iso(cx0 + 4, cy0 + 2, .3), path = () => { ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(a[0] - S0, a[1] + .3 * S0);
-      ctx.bezierCurveTo(a[0] + (b[0] - a[0]) * .2, a[1] + dip, b[0] - (b[0] - a[0]) * .2, a[1] + dip, b[0], b[1]); ctx.stroke(); };
-    ctx.strokeStyle = C.bg; ctx.lineWidth = 5 / zoom; path();
-    ctx.strokeStyle = C.gpu; ctx.lineWidth = 1.6 / zoom; ctx.setLineDash([7 / zoom, 6 / zoom]); ctx.lineDashOffset = -performance.now() / 70 / zoom; path();
-    ctx.restore();
-  }
-  if (NET) L.unshift({depth: -1e6, lod: 0, draw: drawNet, bb: bbOf([iso(NETC[0] - NETH, NETC[1] + NETH), iso(-22, 22), iso(NETC[0], NETC[1] - NETH, 12), [0, netCable().mid[1] + 3 * S0]])});
   const fit = (x0, y0, x1, y1, pad = 1) => { const a = iso(x0, y1), b = iso(x1, y0), c = iso(x1, y1), d = iso(x0, y0); const bb = bbOf([a, b, c, d]); return {cx: (bb[0] + bb[2]) / 2, cy: (bb[1] + bb[3]) / 2 - 10, w: (bb[2] - bb[0]) * pad, h: (bb[3] - bb[1]) * pad}; };
   const trayC = iso(TX + TW / 2, TY + TD / 2, TZ);
   const chipBB = bbOf(GPU.flatMap(g => [iso(g.x, g.y, TZ), iso(g.x + g.w, g.y, TZ), iso(g.x, g.y + g.d, TZ), iso(g.x + g.w, g.y + g.d, TZ)]));
@@ -350,13 +309,11 @@ function mountDCZoom(root, opts = {}) {
     {id: 'intel', ...fit(12, -6, 38, 15, 1.05)},
   ];
   const FR = DEV ? FRAMES : REG ? RFRAMES : null;
-  // Network stop: far enough out to see a laptop and phone on another shore, the sea, and this data centre.
-  const NETSTOP = (() => { const l = iso(NETC[0] - NETH, NETC[1] + NETH)[0], rr = iso(30, -13)[0]; return {cx: (l + rr) / 2, cy: 3 * S0, w: (rr - l) * 1.08, h: 62 * S0}; })();
-  const STOPS = FR || (NET ? [NETSTOP, ...BASE] : BASE);
+  const STOPS = FR || BASE;
   /* What the current stop shows.
    * @returns {string}  a trick/check id, or 'fac' / 'hall' / 'server' / 'run' on the briefing
    */
-  const kind = () => FR ? FR[stop].id : (NET ? ['net', 'fac', 'hall', 'server', 'run'] : ['fac', 'hall', 'server', 'run'])[stop];
+  const kind = () => FR ? FR[stop].id : ['fac', 'hall', 'server', 'run'][stop];
   /* Zoom that fits a stop into the canvas.
    * @param {Object} s  {w, h}
    * @returns {number}  min(W / s.w, H / s.h)
@@ -409,11 +366,7 @@ function mountDCZoom(root, opts = {}) {
     [2, () => iso(TX + .1, TY + TD, TZ + .01), 'Server', 'one computer, slid out of its rack', null, -150, 40],
     [2, () => iso(GPU[9].x + GPU[9].w / 2, GPU[9].y + GPU[9].d, TZ + .05), 'AI chips (GPUs)', 'do the training of models · e.g. NVIDIA H100, B200, Google TPU', 'gpu', 40, 70],
     [2, () => iso(TX + .13, TY + .09, TZ + .035), 'CPUs', 'run the server · e.g. Intel Xeon, AMD EPYC', 'cpu', -60, -70],
-  ].map(l => [l[0] + O, ...l.slice(1)]).concat(NET ? [
-    [0, () => iso(NETC[0] - 3, NETC[1] - 4, 9.5), 'Your laptop or phone', 'sends your request', null, 36, -40],
-    [0, () => netCable().mid, 'Subsea cable', 'carries data under the sea', null, -70, -92],
-    [0, () => iso(4.5, 3.5, 1.6), 'Data centre', 'its chips do the work', null, 70, -76],
-  ] : []);
+  ];
 
   /* Draw one animation frame (about 60 times a second, via requestAnimationFrame).
    * @param {number} now  timestamp in milliseconds
@@ -498,7 +451,7 @@ function mountDCZoom(root, opts = {}) {
       const [px, py] = toScreen(iso(TX + TW, TY, TZ));
       const step = 41230 + Math.floor(now / 250);
       // Logs: definition first, then an example clearly marked as one
-      if (BRIEF && stop === 3 + O && (!from || P)) {
+      if (BRIEF && stop === 3 && (!from || P)) {
         const g = GPU[CH], [cx, cy] = toScreen(iso(g.x + g.w / 2, g.y + g.d / 2, TZ + .05)), bw = P ? 1e5 : Math.min(330, W * .46);
         const h1 = card(14, 14, bw, [['Run', C.hud], ...wrap('A task the chip is working on. Runs come in a few kinds:', bw - 20).map(l => [l, C.txt]),
           ['  •  training a new model (the focus)', C.hud], ['  •  fine-tuning an existing model', C.txt], ['  •  serving users (answering prompts)', C.txt],

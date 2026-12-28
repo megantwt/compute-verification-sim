@@ -643,7 +643,6 @@ const TERMS = [
 ];
 // The data centre zoom on the briefing: four stops across three levels, each introducing one term.
 const ZOOM_TEXT = [
-  ['0 · Network', 'How a request reaches a data centre', 'When you use an AI model on your laptop or phone, the work is not done on your device. Your request travels through fibre-optic cables, often along the seabed between continents, to a <b>data centre</b>. The chips there do the work and send the answer back.'],
   ['1 · Facility', 'A data centre', 'A data centre powers thousands of chips. You may think of a chip as a component of a computer. Each chip works on a <b>run</b>, which is a task the chip must complete. There are different kinds of runs, but compute verification is concerned mostly with <b>training runs</b>, the huge runs that create a new AI model. The chip keeps a <b>log</b>, which is a record of which task it has worked on.'],
   ['2 · Racks', 'Inside a data hall', 'Each rack holds a stack of <b>servers</b>, which are individual computers. Each server contains several chips.'],
   ['3 · Server', 'Inside one server', 'There are two kinds of chip. <b>CPUs</b> (orange) power the server generally. <b>AI chips</b>, also called GPUs (blue), do the training of AI models. In this image, there are 10 of them. When this game refers to "chips", it means the AI chips. The AI chips are the main thing regulations target.'],
@@ -984,17 +983,17 @@ function render() {
 
 // The introduction ------------------------------------------------------------
 // Start on the front page leads through three parts, one idea per screen:
-//   Basics  (screens 1-5): the data centre picture, zooming from the network down to one chip
-//   Context (6-8): three cards on one page; Next moves the highlight from card to card
-//   Game    (9-11): the scenario, the actors, the stages; then Play opens the Developer stage
-const INTRO_PARTS = [['Basics', 1, 5], ['Context', 6, 8], ['Game', 9, 11]], INTRO_END = 11;
+//   Basics  (screens 1-4): the data centre picture, zooming from the whole facility down to one chip
+//   Context (5-7): three headed cards; on a laptop Next moves the highlight from card to card, on a phone each card is its own screen
+//   Game    (8-10): the scenario, the actors, the stages; then Play opens the Developer stage
+const INTRO_PARTS = [['Basics', 1, 4], ['Context', 5, 7], ['Game', 8, 10]], INTRO_END = 10;
 // Context cards: [drawing in window.ILL, title, text]
 const INTRO_CONTEXT = [
   ['training', 'Frontier AI is trained on chips', 'Frontier AI models are trained by model developers such as OpenAI, Anthropic, Google DeepMind, Meta and xAI. There have been many calls to regulate the development of these models.<br><br>A training run, the job that builds a frontier AI model, uses a huge number of AI chips for weeks or months. The size of a run is directly correlated with the number of AI chips it is running on. The more chips, the larger the run.'],
   ['rule', 'Regulations', 'Regulations, such as the EU AI Act and the former US AI Executive Order, attach additional disclosure and notification obligations to developing models trained above a compute threshold.<br><br>Compute verification is also crucial in orchestrating international coordination such as a pause on AI.'],
   ['layers', 'Compute verification methods', "However, verifying the developers' disclosures is challenging. Looking inside data centres and just counting the number of chips is not enough, since it does not tell the regulator the size of the run, the type of run and whether the chip is running.<br><br>Verification methods are hence required for a regulator to check the developer's claims."],
 ];
-let introZoom = null;       // the running data centre picture while on screens 1-5 (from window.mountDCZoom)
+let introZoom = null;       // the running data centre picture while on screens 1-4 (from window.mountDCZoom)
 
 /* Draw chips feeding a model, in the same line style as the game's own drawings (static/illus.js).
  * @param {number} n  chips used to train the model (5 or 10); chips past the fifth are drawn in the Developer's amber
@@ -1022,7 +1021,7 @@ function sceneModel(n) {
 }
 
 /* Open the introduction at screen k (Start, Skip to the game, or the Briefing tab).
- * @param {number} k  1 to 11
+ * @param {number} k  1 to 10
  */
 function startIntro(k) { st.intro = k; go('brief'); }
 /* Move to screen k of the introduction. Back from the first screen returns to the front page; Play on the last opens the Developer stage.
@@ -1068,13 +1067,13 @@ function introSwap(html, dir) {
  *   part = the part this screen belongs to
  *   progress line: one dot per part; the line after a dot fills as you move through that part
  *   dots between Back and Next: one per screen in this part; the Next button reads Play on the last screen
- *   screens 1-5:  if the picture is not running: put the card on the stage and start it at stop n - 1
+ *   screens 1-4:  if the picture is not running: put the card on the stage and start it at stop n - 1
  *                 else: move its camera to stop n - 1 (the picture zooms); then set the caption
- *   screens 6-8:  on a laptop: put the three cards on the stage once and highlight card n - 6
- *                 on a phone: show card n - 6 alone, sliding in like the other screens
- *   screen 9:     the scenario: the rule, a model it does not catch, a model it does
- *   screen 10:    the two actors
- *   screen 11:    the four stages
+ *   screens 5-7:  on a laptop: put the three cards on the stage once and highlight card n - 5
+ *                 on a phone: show card n - 5 alone, sliding in like the other screens
+ *   screen 8:     the scenario: the rule, a model it does not catch, a model it does
+ *   screen 9:     the two actors
+ *   screen 10:    the four stages
  */
 function introShow(was) {
   const n = st.intro, stage = $('stage'), I = window.ILL; if (!stage) return;
@@ -1085,30 +1084,30 @@ function introShow(was) {
   $('idots').setAttribute('aria-label', `Step ${n - first + 1} of ${last - first + 1}`);
   $('inext').textContent = n === INTRO_END ? 'Play' : 'Next →';
   const head = t => `<div class="sec-h sub"><h3>${t}</h3></div>`;
-  if (n > 5) introZoom = null;
-  if (n <= 5) {
+  if (n > 4) introZoom = null;
+  if (n <= 4) {
     if (!introZoom) {
       introSwap(`<div class="pnl zoomcard"><div class="t-title">What is a data centre</div><div class="dim small" style="margin:2px 0 10px">An introduction to compute, chips and workloads.</div>
         <div id="dcz" data-mode="brief"><canvas class="dcz" role="img" aria-label="Drawing of a data centre"></canvas><div class="cap"><div class="sec-h sub"><h3 id="zt"></h3></div><div class="dim small" id="zd"></div></div><div id="dcz-panel"></div></div></div>`, dir);
-      introZoom = window.mountDCZoom(inScreen('#dcz'), {network: true, onPanel: zoomPanel, notes: {}, onStop() {}, start: n - 1});
+      introZoom = window.mountDCZoom(inScreen('#dcz'), {onPanel: zoomPanel, notes: {}, onStop() {}, start: n - 1});
     } else if (was !== n) introZoom.go(n - 1);
     inScreen('#zt').textContent = 'Layer ' + ZOOM_TEXT[n - 1][0]; inScreen('#zd').innerHTML = ZOOM_TEXT[n - 1][2];
-  } else if (n <= 8) {
+  } else if (n <= 7) {
     // each card: its title on top as a heading (like The Scenario), then the drawing and the text
     const cardHtml = ([ill, t, d]) => `<div class="ccol">${head(t)}<div class="pnl">${I[ill]()}<div class="dim small">${d}</div></div></div>`;
-    if (PHONE.matches) introSwap(`<div class="ictx solo">${cardHtml(INTRO_CONTEXT[n - 6])}</div>`, dir);   // a phone shows one card per screen, so the progress line stays in view
+    if (PHONE.matches) introSwap(`<div class="ictx solo">${cardHtml(INTRO_CONTEXT[n - 5])}</div>`, dir);   // a phone shows one card per screen, so the progress line stays in view
     else {
       if (!inScreen('#ictx')) introSwap(`<div class="ictx" id="ictx">${INTRO_CONTEXT.map(cardHtml).join('')}</div>`, dir);
-      [...inScreen('#ictx').children].forEach((c, i) => c.classList.toggle('on', i === n - 6));
+      [...inScreen('#ictx').children].forEach((c, i) => c.classList.toggle('on', i === n - 5));
     }
-  } else if (n === 9) introSwap(`${head('The Scenario')}
-    <p style="margin:0 0 16px">In this simulation, imagine that the law requires models trained on more than 5 chips (illustrative of a compute threshold) to comply with additional notification and disclosure obligations.</p>
+  } else if (n === 8) introSwap(`${head('The Scenario')}
+    <p class="dim" style="margin:0 0 16px">In this simulation, imagine that the law requires models trained on more than 5 chips (illustrative of a compute threshold) to comply with additional notification and disclosure obligations.</p>
     <div class="duo scene">
       <div class="pnl">${sceneModel(5)}<div class="mono tag ok">Not caught by the rule</div><div class="t-title">A model trained on 5 chips</div><p class="small dim">It is within the threshold, so no additional obligations apply.</p></div>
       <div class="pnl">${sceneModel(10)}<div class="mono tag hit">Caught by the rule</div><div class="t-title">A model trained on 10 chips</div><p class="small dim">It is over the threshold, so its developer must notify the regulator and make additional disclosures.</p></div>
     </div>
     <p style="margin:16px 0 0">The AI developer in this simulation has trained a model on <b>10 chips</b>.</p>`, dir);
-  else if (n === 10) introSwap(`${head('The Actors')}<p class="dim" style="margin:0 0 16px">This simulation involves two actors:</p>
+  else if (n === 9) introSwap(`${head('The Actors')}<p class="dim" style="margin:0 0 16px">This simulation involves two actors:</p>
     <div class="duo">
       <div class="pnl amb">${I.prover()}<div class="t-title">AI developer</div><p class="small dim" style="margin:6px 0 0">Has developed a model with 10 chips (exceeding the 5-chip threshold). It must comply with the rules but has an incentive to under-declare the size of the run, if that is worth the cost and risk, because it would then escape the additional notification and disclosure obligations.</p></div>
       <div class="pnl blu">${I.verifier()}<div class="t-title">Regulator</div><p class="small dim" style="margin:6px 0 0">Must ensure the developers are in compliance with the regulations and tighten verification methods to do so.</p></div>
