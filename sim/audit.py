@@ -273,8 +273,8 @@ def coverage(scenario, levels=None, works=None):
     best = max(per_check, key=per_check.get)
     if not per_check[best]:
         return {"checks": checks, "rows": rows, "takeaways": [
-            "No check on its own is likely to catch any trick. Only several checks layered together give a good chance."]}
-    take = [f"No single check catches every trick. The strongest, {CHECK[best]['name'].lower()}, "
+            "No check on its own is likely to catch any technique. Only several checks layered together give a good chance."]}
+    take = [f"No single check catches every technique. The strongest, {CHECK[best]['name'].lower()}, "
             f"is likely to catch {per_check[best]} of {len(rows)} on its own."]
     gaps = [name(r["trick"]) for r in rows if not usual[r["trick"]]]
     if gaps:

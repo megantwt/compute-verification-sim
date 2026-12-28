@@ -298,7 +298,6 @@ html[data-motion="off"] *, html[data-motion="off"] *::before { animation: none !
 .step.p .n { color: var(--amb); } .step.v .n { color: var(--blu); }
 .step.p:hover { border-color: color-mix(in oklab, var(--amb) 50%, transparent); }
 .step.v:hover { border-color: color-mix(in oklab, var(--blu) 50%, transparent); }
-button.go.play { margin-top: calc(var(--t-gap) * 2); padding: 12px 34px; font-size: calc(var(--t-fs) * 1.05); }
 .steps.bar { flex: 1; min-width: 300px; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: calc(var(--t-gap) * .6); }
 .steps.bar .step { flex-direction: row; align-items: baseline; gap: 8px; padding: 9px 12px; box-shadow: none; }
 .steps.bar .step .t { font-size: calc(var(--t-fs) * .95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -310,7 +309,7 @@ button.go.play { margin-top: calc(var(--t-gap) * 2); padding: 12px 34px; font-si
 .steps.bar .back { border: 0; color: var(--dim); padding: 0 6px; font-size: calc(var(--t-fs) * .86); white-space: nowrap; }
 .steps.bar .back:hover { color: var(--txt); }
 @media (max-width: 760px) { .steps { grid-template-columns: 1fr 1fr; } .steps.bar { grid-template-columns: repeat(4, minmax(0, 1fr)); } .steps.bar .back { grid-column: 1 / -1; justify-self: start; } .steps.bar .step { flex-direction: column; gap: 0; padding: 7px 9px; } }
-html.playing .hero { display: none; }
+html.playing .front { display: none; }
 /* Briefing <-> game: the step cards glide into the bar while the rest of the page cross-fades over the page colour. */
 ::view-transition { background: var(--bg); }
 ::view-transition-group(*) { animation-duration: calc(.7s / var(--t-motion)); animation-timing-function: cubic-bezier(.22, .9, .25, 1); }
@@ -626,6 +625,14 @@ canvas.dcz { cursor: pointer; }
 .seg button.dsc-int:not(.on):hover { color: var(--vio); }
 
 
+/* a hidden-plan technique that no check covers (worked-out page) */
+.pnl.gap { border-color: color-mix(in oklab, var(--amb) 45%, transparent); }
+.steps.bar { grid-template-columns: auto repeat(5, auto); }
+.step.b { --role: var(--txt); }
+.inside { margin-top: 10px; } .inside summary { cursor: pointer; }
+.wrap .page { width: 74px; height: auto; min-height: 84px; padding: 6px 6px 24px; }
+.wrap .page, .wrap .page * { font-size: 12px !important; line-height: 1.35; }
+
 /* ==== Phones and touch screens ====
    Everything below applies only at phone width (760px and under) or on touch screens; desktop is unchanged.
    html:root outranks the saved theme's :root, so theme.json keeps working for desktop. */
@@ -641,7 +648,7 @@ button, a, summary, .grp, .bin, .term { touch-action: manipulation; }
 
 @media (max-width: 760px) {
   html:root { --t-pad: 18px; --t-gap: 14px; --t-shadow: 0;
-    --fs-body: 15.5px; --fs-title: 18px; --fs-small: 13px; --bar: calc(76px + env(safe-area-inset-bottom)); }
+    --fs-body: 13.5px; --fs-title: 15.5px; --fs-small: 12px; --bar: calc(76px + env(safe-area-inset-bottom)); }
   .wrap { padding: 0 max(16px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
   .wrap:has(.abar) { padding-bottom: calc(var(--bar) + 28px); }
   /* iOS stretches "fixed" backgrounds over the whole page, so the glow gets its own fixed layer. */
@@ -661,7 +668,7 @@ button, a, summary, .grp, .bin, .term { touch-action: manipulation; }
   /* tap targets */
   button.go { min-height: 48px; width: 100%; font-weight: 550; }
   .mission .hd button, .showme { min-height: 40px; padding: 0 14px; }
-  .pm button, .cbtn { width: 44px; height: 44px; padding: 0; flex: none; } .pm button, .cbtn { font-size: 22px !important; }
+  .pm button, .cbtn { width: 44px; height: 44px; padding: 0; flex: none; } .pm button, .cbtn { font-size: 20px !important; }
   .pm-n { min-width: 24px; }
   details summary { min-height: 40px; display: flex; align-items: center; gap: 6px; }
   .next > div { flex: 1 1 100%; }
@@ -669,10 +676,10 @@ button, a, summary, .grp, .bin, .term { touch-action: manipulation; }
   /* stage cards on the briefing; compact step bar while playing */
   .steps:not(.bar) { grid-template-columns: 1fr; gap: 10px; }
   .bar-top { margin-bottom: 14px; }
-  .steps.bar { min-width: 0; grid-template-columns: repeat(4, auto); gap: 6px; }
+  .steps.bar { min-width: 0; grid-template-columns: repeat(5, auto); gap: 4px; }
   .steps.bar .back { min-height: 40px; padding: 0 4px 0 0; }
-  .steps.bar .step { min-height: 48px; padding: 6px 8px; justify-content: center; min-width: 0; }
-  .steps.bar .step, .steps.bar .step .t, .wrap .steps.bar .step .t-short { font-size: 13px !important; }
+  .steps.bar .step { min-height: 48px; padding: 6px 5px; justify-content: center; min-width: 0; }
+  .steps.bar .step, .steps.bar .step .t, .wrap .steps.bar .step .t-short { font-size: 12px !important; }
   .t-long { display: none; } .t-short { display: inline; }
 
   /* data centre picture: tabs in one swipeable row, picture, switch, then the words */
@@ -690,7 +697,7 @@ button, a, summary, .grp, .bin, .term { touch-action: manipulation; }
   .zp-l { display: flex; gap: 10px; margin: 8px 0; color: var(--dim); } .zp-l b { color: var(--txt); font-weight: 550; display: block; }
   .zp-n { flex: none; width: 24px; height: 24px; border: 1.5px solid; border-radius: 50%; display: grid; place-items: center; font-weight: 600; }
   .zp-c { background: #0d0e10; padding: 10px 12px; margin: 0 0 10px; } .zp-c > div { display: flex; justify-content: space-between; gap: 12px; }
-  .wrap .zp-c > div > span, .wrap .zp-l > .zp-n { font-size: 13px !important; } .zp-c span + span { text-align: right; white-space: nowrap; }
+  .wrap .zp-c > div > span, .wrap .zp-l > .zp-n { font-size: 12px !important; } .zp-c span + span { text-align: right; white-space: nowrap; }
 
   /* Developer and Regulator boards */
   .side-dev, .run, .bmain > .err { display: none; }
@@ -720,15 +727,76 @@ button, a, summary, .grp, .bin, .term { touch-action: manipulation; }
   .cm.cov td.r { font-weight: 550; border: 0; padding: 0 0 8px; }
   .cm.cov td[data-l]::before { content: attr(data-l); flex: 1; color: var(--txt); }
   .cm.cov td.yours { border-left: 0 !important; } .cm.cov td.yours::before { color: var(--blu); }
-  .wrap .cov td .cm-w.cm-w { font-size: 13px !important; } .cm-w { width: 88px; margin: 0; white-space: nowrap; }
-  .diff-t tr + tr { margin-top: 16px; } .diff-t td { border: 0; padding: 4px 0; } .diff-t td[data-l]::before { content: attr(data-l); display: block; font-size: 13px; color: var(--dim); } .diff-t td[data-l="Between countries"]::before { color: var(--vio); }
+  .wrap .cov td .cm-w.cm-w { font-size: 12px !important; } .cm-w { width: 88px; margin: 0; white-space: nowrap; }
+  .diff-t tr + tr { margin-top: 16px; } .diff-t td { border: 0; padding: 4px 0; } .diff-t td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--dim); } .diff-t td[data-l="Between countries"]::before { color: var(--vio); }
   .rd-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } .rd-row > div:empty { display: none; }
 
   /* worked-out page */
   .bucket .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ichip { width: auto; overflow-wrap: anywhere; }
-  .wrap .ichip * { font-size: 13px !important; line-height: 1.35; } .wrap .page, .wrap .page * { font-size: 11.5px !important; line-height: 1.35; } .pages:has(.page) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .pages:has(.page) .link { display: none; }
+  .wrap .ichip * { font-size: 12px !important; line-height: 1.35; } .wrap .page, .wrap .page * { font-size: 11px !important; line-height: 1.35; } .pages:has(.page) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .pages:has(.page) .link { display: none; }
   .page { width: auto !important; height: auto; min-height: 78px; padding: 6px 6px 22px; } .page .seal { width: 12px; height: 12px; }
   table.data { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
   .about a, .about dd { overflow-wrap: anywhere; }
 }
-@media (max-width: 360px) { .brand .mark { display: none; } .top nav a { padding: 6px 9px; } .steps.bar .step { padding: 6px 5px; } .abar button.go { padding: 0 12px; } }
+@media (max-width: 360px) { .brand .mark { display: none; } .top nav a { padding: 6px 9px; } .steps.bar { gap: 2px; } .steps.bar .step { padding: 6px 3px; } .steps.bar .step, .steps.bar .step .t, .wrap .steps.bar .step .t-short { font-size: 11.5px !important; } .abar button.go { padding: 0 12px; } }
+
+@media (max-width: 760px) { table.data.people { display: table; white-space: normal; } }
+
+/* ==== Front page and the introduction (Basics, Context, Game) ==== */
+:root { --acc: var(--txt);                                               /* the introduction's accent: white (the game's colours stay for the roles: amber Developer, blue Regulator) */
+  --acc-deep: color-mix(in oklab, var(--txt) 14%, transparent); }     /* a faint white for hover fills, halos and glows */
+button.go.acc { border-color: var(--acc); color: var(--acc); } button.go.acc:hover { background: color-mix(in oklab, var(--acc-deep) 60%, transparent); }
+/* These two pages fill the screen's height, so the content can sit in the middle and Back/Next at the bottom. */
+html:not(.playing) .wrap, html.intro-on .wrap { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: 0; }
+/* Front page (templates/game.html): title, line and buttons on the left; the wave fills the right. */
+.front { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 24px; align-content: center; align-items: center; padding-bottom: 48px; }
+.front .hero { display: contents; } .front .hero-text { grid-column: 1; align-self: end; }
+.front .hook { grid-column: 1; margin: 18px 0 26px; max-width: 34ch; } .front .acts { grid-column: 1; align-self: start; }
+.wrap .front .hook { font-size: var(--fs-title) !important; line-height: 1.5; color: var(--txt); }
+.front .hero-vis.hero-vis { grid-column: 2; grid-row: 1 / span 3; height: clamp(320px, 62vh, 560px); } .front .hero-vis canvas { cursor: pointer; touch-action: pan-y; }
+.front .skip { background: none; border: 0; color: var(--dim); padding: 12px 0; margin-left: 20px; cursor: pointer; } .front .skip:hover { color: var(--txt); }
+/* Introduction frame: the stage in the middle, Back / dots / Next fixed to the bottom of the screen. */
+html.intro-on #w { flex: 1; display: flex; flex-direction: column; }
+.intro { flex: 1; display: flex; flex-direction: column; overflow-x: clip; }
+#stage { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 10px 0; position: relative; }
+.iscreen > .pnl { margin: 0; }
+.ifoot { position: sticky; bottom: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 12px 0 18px; background: linear-gradient(transparent, var(--bg) 35%); }
+.ifoot > :first-child { justify-self: start; } .ifoot > :last-child { justify-self: end; }
+.ifoot .go { background: var(--bg); } .ifoot .go.quiet { border-color: var(--line-ui); color: var(--txt); }
+.idots { display: flex; gap: 7px; } .idots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-ui); } .idots i.on { background: var(--txt); }
+/* The three parts: a dot each; the line after a dot fills (--f, 0 to 1) as you move through that part. */
+.itrack { display: flex; width: min(400px, 100%); margin: 4px auto 0; }
+.itrack button { flex: 1; position: relative; background: none; border: 0; padding: 4px 0 6px; display: grid; justify-items: center; gap: 9px; color: var(--dim); cursor: pointer; }
+.itrack i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--faint); background: var(--bg); position: relative; z-index: 1; transition: .3s; }
+.itrack button:not(:last-child)::before, .itrack button:not(:last-child)::after { content: ''; position: absolute; top: 9px; left: calc(50% + 11px); height: 1.5px; width: calc(100% - 22px); background: var(--line-ui); }
+.itrack button:not(:last-child)::after { background: var(--acc); width: calc((100% - 22px) * var(--f, 0)); transition: width .4s; }
+.itrack .done i { background: var(--acc); border-color: var(--acc); }
+.itrack .on { color: var(--txt); } .itrack .on i { border-color: var(--acc); background: var(--acc); box-shadow: 0 0 0 4px var(--acc-deep); }
+/* Headings inside the introduction (The Scenario, Layer 1 · Facility, ...): the small capital-letter label, in white. */
+.intro .sec-h.sub { margin: 0 0 14px; } .intro .sec-h.sub h3 { color: var(--txt); } .intro .cap .sec-h.sub { margin: 14px 0 6px; }
+/* Basics: the data centre picture */
+.pnl.zoomcard { padding: 22px 28px; } .pnl.zoomcard canvas.dcz { height: clamp(200px, 34vh, 420px); cursor: default; }
+/* Context: three cards; the current one is outlined and in colour, the others are dimmed and grey */
+.ictx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.ictx .pnl { margin: 0; padding: 20px 22px 22px; transition: opacity .35s, border-color .35s, box-shadow .35s; border: 1px solid transparent; }
+.ictx .illus { height: 88px; margin-bottom: 10px; transition: filter .35s; } .wrap .ictx .illus svg text:not(#_):not(#_) { font-size: 10px !important; }
+.ictx .pnl:not(.on) { opacity: .42; } .ictx .pnl:not(.on) .illus { filter: grayscale(1); }
+.ictx .pnl.on { border-color: var(--acc); box-shadow: 0 0 0 1px color-mix(in oklab, var(--acc) 30%, transparent), 0 0 28px color-mix(in oklab, var(--acc-deep) 70%, transparent); }
+/* Game: two cards side by side (scenario, actors) and the four stage cards */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; } .duo .pnl { margin: 0; } .duo p { margin: 8px 0 0; }
+.wrap .duo .illus svg text:not(#_):not(#_) { font-size: 10px !important; }
+.scene .pnl { padding: 22px 26px 24px; } .scene .tag { margin: 2px 0 4px; } .scene .tag.hit { color: var(--red); } .scene .tag.ok { color: var(--grn); }
+.scene .illus { height: 150px; } .wrap .scene .illus svg text:not(#_):not(#_):not(#_) { font-size: 7.5px !important; }
+.scene .illus .ok { color: var(--grn); stroke: var(--grn); } .scene .illus .hit { color: var(--red); stroke: var(--red); }
+.scene .illus .fill-ok { fill: color-mix(in oklab, var(--grn) 18%, transparent); } .scene .illus .fill-hit { fill: color-mix(in oklab, var(--red) 18%, transparent); }
+.scene .illus .ok-t { fill: var(--grn); } .scene .illus .hit-t { fill: var(--red); }
+.steps.four { gap: 12px; align-items: stretch; } .steps.four .step { cursor: default; padding: 18px 16px; }
+@media (prefers-reduced-motion: reduce) { .ictx .pnl, .ictx .illus, .itrack i, .itrack button::after { transition: none; } }
+@media (max-width: 760px) {
+  .front { grid-template-columns: 1fr; padding-bottom: 24px; } .front .hero-vis.hero-vis { grid-column: 1; grid-row: 2; height: 250px; margin: 4px -8px; }
+  .front .hook { margin: 8px 0 18px; } .front .skip { margin: 6px 0 0; min-height: 44px; }
+  #stage { justify-content: flex-start; } .ifoot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); } .ifoot .go { min-width: 118px; }
+  .pnl.zoomcard { padding: 16px; } .pnl.zoomcard canvas.dcz { height: 200px; }
+  .ictx { grid-template-columns: 1fr; gap: 12px; } .ictx .pnl { scroll-margin: 90px 0; }
+  .duo { grid-template-columns: 1fr; gap: 12px; }
+}

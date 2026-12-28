@@ -8,7 +8,7 @@
 
 Compute Verification Simulator is an interactive game about how regulators could check the computing power ("compute") used to train frontier AI models. It is written for policymakers with no technical background, and shows which verification methods available today can catch an AI developer that is trying to evade a compute rule, where the gaps are, and which new methods would close them.
 
-The story: a developer trained a model on 10 chips, but the rule only allows 5 without reporting it. You play both sides. First you are the **Developer** and hide the 5 extra chips. Then you are the **Regulator**, first locally and then between countries, and spend a limited budget on checks while the Developer adapts to whatever you build. A **Debrief** compares the two.
+The story: a developer trained a model on 10 chips, but any model trained on more than 5 comes with extra notification and disclosure duties. You play both sides. First you are the **Developer** and hide the 5 extra chips. Then you are the **Regulator**, first locally and then between countries, and spend a limited budget on checks while the Developer adapts to whatever you build. A **Debrief** compares the two.
 
 The full technical design is in [DESIGN.md](DESIGN.md).
 
@@ -62,31 +62,36 @@ Expected output: `19 passed`.
 
 ## Walkthrough
 
-### 1. Briefing
-- **What is a data centre**: a zoomable picture. Press **Next →** to go from the whole facility, to a rack, to a server, to a single AI chip and the training run and log it keeps.
-- **The Game**: three cards explaining that AI is trained on chips, the 5-chip rule, and why regulators need verification methods.
-- **The Actors** and **The Stages**: who the Developer and Regulator are, and the four stages. Press **Play**.
+### 1. Front page and introduction
+- The front page shows the title, one question and an animated wave that reacts to the pointer. Press **Start** (or **Skip to the game** to jump to the list of stages).
+- The introduction has three parts, shown as three dots at the top: **Basics**, **Context** and **Game**. It shows one idea per screen. Press **Next →** and **← Back** (or the arrow keys); the small dots between the buttons show where you are in the current part.
+- **Basics**: one zoomable picture. It starts at the network (a laptop and phone, a subsea cable and a data centre), then zooms into the facility, a rack, a server, and a single AI chip with the training run and log it keeps.
+- **Context**: three cards on one page (how frontier AI is trained, regulations, and compute verification methods). **Next →** moves the highlight from card to card.
+- **Game**: the scenario (a model the rule does not catch and one it does), the two actors, and the four stages. Press **Play**.
 
-Throughout the game, words with a dotted underline (such as *registry* or *attested chip logs*) show a definition when you hover over them.
+Once you are playing, the tabs at the top move between stages; **00 Briefing** reopens the introduction. Words with a dotted underline (such as *registry* or *attested chip logs*) show a definition when you hover over or tap them.
 
 ### 2. Developer
-- **Where you could hide**: the same data centre shows each of the six tricks. Click a number, then switch between **Without** and **With** to see what the trick changes.
-- **Place your chips**: drag your 5 chips onto the tricks, or press **+** and **−**. A red warning appears if relying too heavily on one trick makes it easier to catch.
+- **Techniques**: the same data centre shows each of the six techniques for getting around the rule. Click a number, then switch between **Without** and **With** to see what the technique changes.
+- **Allocate your chips**: drag your 5 chips onto the techniques, or press **+** and **−**. A red warning appears if relying too heavily on one technique makes it easier to catch.
 - Press **Face the inspection**. The result shows your chance of being caught on a gauge, the ways the evasion could be caught (most likely first) and what each exposes, and an explanation of why the chance is what it is.
-- **See how this was worked out** opens one example audit in full: each chip, what each check found and a chip's sealed log.
+- **See how this was worked out** opens one example audit in full: the chips, the risk profile (how many people know, and the power reading), what each check found, and how the final chance is calculated.
 
 ### 3. Regulator – local
-- A short pre-briefing explains your **budget** (12 coins) and **R&D risk**: checks that are not ready today need development coins first, and may fail (1 time in 6 for nearer-term, 1 time in 3 for longer-term).
-- **Build my checks**: the data centre shows what each check looks at. Spend coins on checks by pressing **+** or dragging coins. Each check has 3 steps; hover over a step to see what it does.
+- A short pre-briefing explains your **budget** (12 coins) and **R&D risk**: checks that are not available today need development coins first, and fail 1 time in 3.
+- **Build my checks**: the data centre shows what each check looks at. Spend coins on checks by pressing **+** or dragging coins. Each check has 3 steps; hover over or tap a step to see what it does.
 - Press **Run the audit**. The Developer tries all 252 ways of hiding its chips and picks the one you are least likely to catch. The result shows the plan it chose, your chance of catching it, and why. Move coins and run again as often as you like.
 
 ### 4. Regulator – international
-- You are now State B checking State A under a treaty. Inspections inside State A need **permission keys** (6 in total, which coins cannot buy), a state can tamper with its own chips, and **national intelligence** becomes available but gives suspicion rather than evidence that can be shown.
+- You are now State B checking a developer in State A under a treaty. Inspections inside State A need **permission keys** (6 in total, which coins cannot buy), State A can help its developer tamper with chips and meters, and **national intelligence** becomes available but gives suspicion rather than evidence that can be shown.
 
 ### 5. Debrief
 - Your best local and international results side by side.
-- A table of how likely each check, working alone, is to catch each trick. Switch between **Local** and **International** with the toggle above it.
+- A table of how likely each check, working alone, is to catch each technique. Switch between **Local** and **International** with the toggle above it.
 - A short list of takeaways, and the plans the Developer used against you in each round.
+
+### On a phone
+The game also works on a phone. The data centre picture puts its labels under the picture as text, and a bar at the bottom of the screen keeps the main button (Face the inspection, Run the audit) in reach.
 
 ## About
 

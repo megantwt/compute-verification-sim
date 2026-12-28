@@ -214,7 +214,8 @@ def inspect_page():
     except (ValueError, TypeError, json.JSONDecodeError) as err:
         abort(400, str(err))
     return render_template("inspect.html", d=data, sc=sc, S=SCENARIOS[sc], levels=levels,
-                           CHECK=CHECK, layout=layout, args=request.args, seed=seed)
+                           CHECK=CHECK, layout=layout, args=request.args, seed=seed,
+                           TRICK=TRICK, as_regulator=bool(request.args.get("coins")), power_share=P.POWER_PER_CHIP)
 
 
 # JSON API -----------------------------------------------------------------

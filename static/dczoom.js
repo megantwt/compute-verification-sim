@@ -20,6 +20,8 @@ function mountDCZoom(root, opts = {}) {
   const cv = root.querySelector('canvas'), ctx = cv.getContext('2d');
   const C = {bg: '#0d0e10', ln: '#cfcdc4', dim: '#4a4945', f0: '#111215', f1: '#16171a', f2: '#1c1d21', led: '#8a8880', chip: '#e8e6df', chipF: '#e8e6df', txt: '#b4b2a9', hud: '#f1efe8', exp: '#8a8880', gpu: '#85B7EB', cpu: '#EF9F27', hide: '#F0997B'};
   const DEV = !!opts.hiding, REG = !!opts.checks, BRIEF = !DEV && !REG;   // briefing, Developer page, Regulator page
+  const NET = BRIEF && !!opts.network, O = NET ? 1 : 0;      // briefing with the extra first stop (the network); O shifts the other stops along by one
+  const NETC = matchMedia('(max-width: 760px)').matches ? [-66, 66] : [-100, 100], NETH = 15;   // network stop: centre and half-width of the device shore (world units); nearer on a phone, so everything is larger
   const K = Math.cos(Math.PI / 6), S0 = 12;                  // base: 1 world unit = 12px at zoom 1
   /* Project a 3D point to 2D isometric screen coordinates.
    * @param {number} x, y, z  world position (z = height, default 0)
@@ -279,6 +281,45 @@ function mountDCZoom(root, opts = {}) {
    * @param {number} [pad=1]  extra margin factor
    * @returns {Object}  {cx, cy, w, h}
    */
+  /* The subsea cable's path, in projected (screen-space, before the camera) coordinates.
+   * @returns {Object}  {a: shore corner by the devices, b: the data centre's corner, dip: how far the cable sinks, mid: its lowest point}
+   */
+  function netCable() { const a = iso(NETC[0] + NETH, NETC[1] - NETH), b = iso(-22, 22), dip = (b[0] - a[0]) * .26; return {a, b, dip, mid: [(a[0] + b[0]) / 2, a[1] + dip * .75]}; }
+  /* Draw the network scene (briefing only): a shore with a laptop and a phone, the sea, and a cable to the data centre.
+   * It fades out as the camera zooms in to the data centre, so the same picture carries on into the next stop.
+   * Uses: iso(), poly(), netCable(), zoomFor(), the camera's current zoom.
+   *
+   * Pseudocode:
+   *   alpha = 1 at the network stop's zoom, 0 at the facility stop's zoom; if alpha is 0: return
+   *   draw the shore slab, the laptop (base + screen) and the phone
+   *   draw the seabed curve, three rows of waves, then the cable as a moving dashed line
+   */
+  function drawNet() {
+    const zn = zoomFor(NETSTOP), zf = zoomFor(BASE[0]), al = Math.max(0, Math.min(1, (zf - zoom) / (zf - zn) * 1.6));
+    if (al < .01) return;
+    const [cx0, cy0] = NETC, h = NETH, q = pts => pts.map(p => iso(...p)), blue = 'rgba(133,183,235,.16)';
+    const slab = (x, y, z, w, d, ht, top) => { const p = boxPts(x, y, z, w, d, ht); poly(p.left, C.f1, C.ln); poly(p.right, C.f2, C.ln); poly(p.top, top || C.f0, C.ln); };
+    ctx.save(); ctx.globalAlpha = al; ctx.lineWidth = 1 / zoom;
+    const {a, b, dip} = netCable(), drop = 1.4 * S0;
+    // seabed, then waves that get shorter with depth
+    ctx.strokeStyle = C.dim; ctx.beginPath(); ctx.moveTo(a[0], a[1] + drop); ctx.bezierCurveTo(a[0] + (b[0] - a[0]) * .2, a[1] + dip + drop * 2, b[0] - (b[0] - a[0]) * .2, a[1] + dip + drop * 2, b[0], b[1] + drop); ctx.stroke();
+    [[.02, .55], [.1, .35], [.2, .22]].forEach(([inset, o], i) => { const x0 = a[0] + (b[0] - a[0]) * inset, x1 = b[0] - (b[0] - a[0]) * inset, y = a[1] + (2.4 + i * 2.6) * S0;
+      ctx.globalAlpha = al * o; ctx.strokeStyle = C.gpu; ctx.beginPath(); for (let x = x0; x <= x1; x += S0 * .5) { const yy = y + Math.sin((x - x0) / (S0 * 1.1)) * S0 * .45; x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke(); });
+    ctx.globalAlpha = al;
+    slab(cx0 - h, cy0 - h, -1.4, h * 2, h * 2, 1.4);                                   // the shore
+    slab(cx0 - 9, cy0 - 3, 0, 13, 9, .5);                                              // laptop base
+    poly(q([[cx0 - 9, cy0 - 3, .5], [cx0 + 4, cy0 - 3, .5], [cx0 + 4, cy0 - 3, 9.5], [cx0 - 9, cy0 - 3, 9.5]]), C.f2, C.ln);          // laptop lid
+    poly(q([[cx0 - 8, cy0 - 3, 1.5], [cx0 + 3, cy0 - 3, 1.5], [cx0 + 3, cy0 - 3, 8.5], [cx0 - 8, cy0 - 3, 8.5]]), blue, C.gpu);       // its screen
+    slab(cx0 + 6, cy0 + 4, 0, 4.5, 8, .4);                                             // phone
+    poly(q([[cx0 + 6.6, cy0 + 4.8, .4], [cx0 + 9.9, cy0 + 4.8, .4], [cx0 + 9.9, cy0 + 11.2, .4], [cx0 + 6.6, cy0 + 11.2, .4]]), blue, C.gpu);
+    // the cable: from the laptop, over the shore's edge, along the seabed and up to the data centre
+    const s0 = iso(cx0 + 4, cy0 + 2, .3), path = () => { ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(a[0] - S0, a[1] + .3 * S0);
+      ctx.bezierCurveTo(a[0] + (b[0] - a[0]) * .2, a[1] + dip, b[0] - (b[0] - a[0]) * .2, a[1] + dip, b[0], b[1]); ctx.stroke(); };
+    ctx.strokeStyle = C.bg; ctx.lineWidth = 5 / zoom; path();
+    ctx.strokeStyle = C.gpu; ctx.lineWidth = 1.6 / zoom; ctx.setLineDash([7 / zoom, 6 / zoom]); ctx.lineDashOffset = -performance.now() / 70 / zoom; path();
+    ctx.restore();
+  }
+  if (NET) L.unshift({depth: -1e6, lod: 0, draw: drawNet, bb: bbOf([iso(NETC[0] - NETH, NETC[1] + NETH), iso(-22, 22), iso(NETC[0], NETC[1] - NETH, 12), [0, netCable().mid[1] + 3 * S0]])});
   const fit = (x0, y0, x1, y1, pad = 1) => { const a = iso(x0, y1), b = iso(x1, y0), c = iso(x1, y1), d = iso(x0, y0); const bb = bbOf([a, b, c, d]); return {cx: (bb[0] + bb[2]) / 2, cy: (bb[1] + bb[3]) / 2 - 10, w: (bb[2] - bb[0]) * pad, h: (bb[3] - bb[1]) * pad}; };
   const trayC = iso(TX + TW / 2, TY + TD / 2, TZ);
   const chipBB = bbOf(GPU.flatMap(g => [iso(g.x, g.y, TZ), iso(g.x + g.w, g.y, TZ), iso(g.x, g.y + g.d, TZ), iso(g.x + g.w, g.y + g.d, TZ)]));
@@ -309,11 +350,13 @@ function mountDCZoom(root, opts = {}) {
     {id: 'intel', ...fit(12, -6, 38, 15, 1.05)},
   ];
   const FR = DEV ? FRAMES : REG ? RFRAMES : null;
-  const STOPS = FR || BASE;
+  // Network stop: far enough out to see a laptop and phone on another shore, the sea, and this data centre.
+  const NETSTOP = (() => { const l = iso(NETC[0] - NETH, NETC[1] + NETH)[0], rr = iso(30, -13)[0]; return {cx: (l + rr) / 2, cy: 3 * S0, w: (rr - l) * 1.08, h: 62 * S0}; })();
+  const STOPS = FR || (NET ? [NETSTOP, ...BASE] : BASE);
   /* What the current stop shows.
    * @returns {string}  a trick/check id, or 'fac' / 'hall' / 'server' / 'run' on the briefing
    */
-  const kind = () => FR ? FR[stop].id : ['fac', 'hall', 'server', 'run'][stop];
+  const kind = () => FR ? FR[stop].id : (NET ? ['net', 'fac', 'hall', 'server', 'run'] : ['fac', 'hall', 'server', 'run'])[stop];
   /* Zoom that fits a stop into the canvas.
    * @param {Object} s  {w, h}
    * @returns {number}  min(W / s.w, H / s.h)
@@ -354,19 +397,23 @@ function mountDCZoom(root, opts = {}) {
   const hideLabels = [
     [0, () => iso(31.5, 0, 2.4), 'Secret site', () => ph > .5 ? 'registered chips, quietly moved here' : 'a building the regulator doesn\'t know about', 'relocate'],
     [0, () => iso(33, 13.5, -1.2), () => ph > .5 ? 'Hidden data centre' : 'Empty plot', () => ph > .5 ? 'unregistered chips, unknown site' : 'nothing here, as far as anyone knows', 'hidden'],
-    [0, () => iso(24.5, -13, 9.6), () => ph > .5 ? 'Rented via front companies' : 'Cloud provider', () => ph > .5 ? 'the developer\'s run, off its own sites' : 'rents chips to many customers', 'cloud'],
+    [0, () => iso(24.5, -13, 9.6), () => ph > .5 ? 'Rented via shell companies' : 'Cloud provider', () => ph > .5 ? 'used to train the developer\'s models' : 'rents chips to many customers', 'cloud'],
     [0, () => iso(-23, 21, .2), 'Registered site', 'the regulator knows it exists', null],
   ];
   // Briefing labels: [stop, anchor point, title, explanation, colour, dx, dy]. The box sits at anchor + (dx, dy), with a line back to the anchor.
   const labels = [
-    [0, () => iso(4.5, 3.5, 1.6), 'Data hall', 'a building filled with racks of computers', null, -170, -70],
-    [0, () => iso(-11.4, -8.6, 1.4), 'Power and cooling', 'keep the computers powered and cool', null, 40, -46],
-    [1, () => iso(SX + RW / 2, SY, RH), 'Rack', 'a tall cabinet, lined up in rows', null, -150, -60],
+    [0, () => iso(4.5, 3.5, 1.6), 'Data hall', 'a building filled with racks of chips', null, -330, -80],
+    [0, () => iso(-11.4, -8.6, 1.4), 'Power and cooling', 'keep the chips powered and prevent overheating', null, 40, -46],
+    [1, () => iso(SX + RW / 2, SY, RH), 'Rack', 'a tall cabinet containing chips, lined up in rows', null, -150, -60],
     [1, () => iso(SX + RW / 2, SY + RD, .12 + 2 * .15 + .06), 'Servers', 'the computers stacked inside each rack', null, 70, 40],
     [2, () => iso(TX + .1, TY + TD, TZ + .01), 'Server', 'one computer, slid out of its rack', null, -150, 40],
-    [2, () => iso(GPU[9].x + GPU[9].w / 2, GPU[9].y + GPU[9].d, TZ + .05), 'AI chips (GPUs)', 'do the computing · e.g. NVIDIA H100, B200, Google TPU', 'gpu', 40, 70],
+    [2, () => iso(GPU[9].x + GPU[9].w / 2, GPU[9].y + GPU[9].d, TZ + .05), 'AI chips (GPUs)', 'do the training of models · e.g. NVIDIA H100, B200, Google TPU', 'gpu', 40, 70],
     [2, () => iso(TX + .13, TY + .09, TZ + .035), 'CPUs', 'run the server · e.g. Intel Xeon, AMD EPYC', 'cpu', -60, -70],
-  ];
+  ].map(l => [l[0] + O, ...l.slice(1)]).concat(NET ? [
+    [0, () => iso(NETC[0] - 3, NETC[1] - 4, 9.5), 'Your laptop or phone', 'sends your request', null, 36, -40],
+    [0, () => netCable().mid, 'Subsea cable', 'carries data under the sea', null, -70, -92],
+    [0, () => iso(4.5, 3.5, 1.6), 'Data centre', 'its chips do the work', null, 70, -76],
+  ] : []);
 
   /* Draw one animation frame (about 60 times a second, via requestAnimationFrame).
    * @param {number} now  timestamp in milliseconds
@@ -441,7 +488,7 @@ function mountDCZoom(root, opts = {}) {
       if (dx || dy) { ctx.strokeStyle = '#6f6d66'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(x + (dx < 0 ? 40 : 0), y - (dy < 0 ? 0 : PAD + LH())); ctx.stroke();
         ctx.fillStyle = C.hud; ctx.beginPath(); ctx.arc(ax, ay, 2.2, 0, Math.PI * 2); ctx.fill(); }
       ctx.font = MONO(); const bw = Math.max(ctx.measureText(text).width, ctx.measureText(exp).width) + 20, bh = PAD * 2 + 2 * LH();
-      const bx = Math.max(6, Math.min(x - 10, W - bw - 6)), by = Math.max(6, y - bh);
+      const bx = Math.max(6, Math.min(x - 10, W - bw - 6)), by = Math.max(6, Math.min(y - bh, DEV ? H - bh - 92 : H));   // on the Developer page, stay above the bottom strip
       card(bx, by, bw, [[text, col ? C[col] : C.hud], [exp, C.exp]], 'rgba(207,205,196,.25)');
       ctx.globalAlpha = 1;
     });
@@ -451,11 +498,11 @@ function mountDCZoom(root, opts = {}) {
       const [px, py] = toScreen(iso(TX + TW, TY, TZ));
       const step = 41230 + Math.floor(now / 250);
       // Logs: definition first, then an example clearly marked as one
-      if (BRIEF && stop === 3 && (!from || P)) {
+      if (BRIEF && stop === 3 + O && (!from || P)) {
         const g = GPU[CH], [cx, cy] = toScreen(iso(g.x + g.w / 2, g.y + g.d / 2, TZ + .05)), bw = P ? 1e5 : Math.min(330, W * .46);
         const h1 = card(14, 14, bw, [['Run', C.hud], ...wrap('A task the chip is working on. Runs come in a few kinds:', bw - 20).map(l => [l, C.txt]),
-          ['  •  training a new model  ← our focus', C.hud], ['  •  fine-tuning an existing model', C.txt], ['  •  serving users (answering requests)', C.txt],
-          ...wrap('Training runs are the big ones: thousands of chips, for weeks.', bw - 20).map(l => [l, C.exp])], C.hud);
+          ['  •  training a new model (the focus)', C.hud], ['  •  fine-tuning an existing model', C.txt], ['  •  serving users (answering prompts)', C.txt],
+          ...wrap('Training runs are the big tasks and can involve thousands of chips that continue running for weeks.', bw - 20).map(l => [l, C.exp])], C.hud);
         const entries = [0, 1, 2].map(i => { const t = new Date(Date.UTC(2026, 0, 1, 14, 2, 0) + (Math.floor(now / 900) - i) * 900);
           return [`${t.toISOString().slice(11, 19)} · step ${(step - i * 3).toLocaleString()}`, i ? C.txt : C.hud]; });
         const logRows = [['Log', C.hud], ...wrap('The chip\'s record of which run it worked on, and when.', bw - 20).map(l => [l, C.txt]), ['Example entries', '#7d7b74'], ...entries];
@@ -565,7 +612,7 @@ function mountDCZoom(root, opts = {}) {
   function status(before, after) {                  // bottom strip: which state we are in, and what it means
     const after_ = ph > .5, text = after_ ? after : before; if (P) { P.push({t: 'status', body: text, on: after_}); return; }
     const col = after_ ? C.hide : C.hud, word = (opts.phaseWords || ['WITHOUT', 'WITH'])[after_ ? 1 : 0];
-    ctx.font = MONO(); const lab = Math.max(ctx.measureText('WITHOUT').width, ctx.measureText('WITH').width) + 26;
+    ctx.font = MONO(); const lab = Math.max(...(opts.phaseWords || ['WITHOUT', 'WITH']).map(x => ctx.measureText(x).width)) + 26;
     const lines = wrap(text, W - 28 - lab - 20), h = PAD * 2 + lines.length * LH(), y = H - h - 14;
     ctx.fillStyle = 'rgba(13,14,16,.93)'; ctx.fillRect(14, y, W - 28, h); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(14.5, y + .5, W - 29, h - 1);
     ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(word, 26, y + PAD + LH() / 2);
@@ -589,32 +636,32 @@ function mountDCZoom(root, opts = {}) {
    */
   function regOverlay(now, toScreen) {
     const id = focus, txt = (opts.notes || {})[id]; if (!txt) return;
-    note(14, 14, Math.min(360, W * .52), txt[0], txt[1], C.hud);
+    note(14, 14, Math.min(String(txt[1]).length > 300 ? 540 : 360, W * .56), txt[0], txt[1], C.hud);   // a long note gets a wider box, so it stays clear of the chips
     const on = ph > .5, chipXY = g => toScreen(iso(g.x + g.w / 2, g.y + g.d / 2, TZ + .055));
     if (id === 'reg') {
       if (on) { MOVED.forEach(([rr, c]) => { const [x, y] = rackAt(rr, c); const [sx, sy] = toScreen(iso(x + RW / 2, y + RD / 2, RH)); tag(sx, sy - 6, 'missing', C.hide); });
         rightCard([['Inspection', C.hud], ['Registry lists', C.txt, '600 chips'], ['Counted on site', C.txt, '570 chips'], ['→ 30 chips missing', C.hide]], C.hud, 270); }
-      status('Three racks of registered chips were quietly moved out. Since nobody compares the registry with what is on the floor, the gaps go unnoticed.',
-        'Inspectors count what is on the floor and compare it with the registry. The missing chips stand out. (Chips that were never registered would not.)');
+      status('Three racks of registered chips were transported to a hidden site. Since nobody checks the registry physically, the gaps go unnoticed.',
+        'Inspectors count what is on the floor and compare it with the registry, identifying the missing chips that were registered but are not in the facility they were registered under.');
     }
     if (id === 'pow') {
       if (on) { const [mx, my] = toScreen(iso(-4.4, -5.4, 1)); tag(mx, my - 4, 'meter', C.hud);
         rightCard([['Power meter', C.hud], ['Declared work needs', C.txt, '~40 MW'], ['Meter reads', C.txt, '52 MW'], ['→ 12 MW unexplained', C.hide]], C.hud, 270); }
-      status('Since nobody measures how much electricity the site uses, extra chips running here, registered or not, go unseen.',
-        'A meter on the site\'s power supply. Extra chips draw extra electricity, so hidden work at this site shows up. It cannot see sites nobody knows about.');
+      status('Since nobody measures how much electricity the site uses, additional chips which might draw more power are unnoticed.',
+        'A meter tracks the site\'s power usage. Since extra chips draw extra electricity, hidden runs at this site are exposed.');
     }
     if (id === 'logs') {
       card(W - 284, 14, 270, [[on ? 'Logs, each sealed by its chip' : 'Logs handed to the regulator', C.hud],
         ...GPU.map((g, n) => { const hit = n === HI; return [`chip ${String(n + 1).padEnd(2)} · ${hit ? 'idle' : 'training'}`, hit && on ? C.hide : C.txt, on ? (hit ? '✗ seal broken' : '✓ sealed') : '', hit ? C.hide : C.hud]; })], C.hud, 160);
       if (on) { const [x, y] = chipXY(GPU[HI]); tag(x, y - 8, 'edited log', C.hide); }
       status('Chip 7\'s log has been edited to say "idle". Since the logs look normal, there is no way to tell.',
-        'Each chip seals its own log entries with a key only it holds. The edited entry no longer matches its seal, so the change is exposed, without revealing anything about the model.');
+        'Each chip seals its own log entries with a key only it holds. If an entry is edited, it no longer matches its seal and regulators will know that the log has been changed, without revealing sensitive information about the runs on the chip.');
     }
     if (id === 'snap') {
       [0, 1].forEach(j => outline(GPU.filter(g => g.j === j), toScreen, on ? C.hide : C.hud, `declared run ${j + 1} · 5 chips`, true));
-      if (on) rightCard([['Training fingerprints', C.hud], ['Run 1 stops at', C.txt, '#417'], ['Run 2 starts from', C.txt, '#417'], ['→ one run, not two', C.hide]], C.hud, 270);
-      status('The developer declares two separate runs of 5 chips. Each is at the limit, and nothing shows they are one.',
-        'Chips record which model they are training. This allows the regulator to join disjointed runs.');
+      if (on) rightCard([['Training snapshots', C.hud], ['Run 1 stops at', C.txt, '#417'], ['Run 2 starts from', C.txt, '#417'], ['→ one run, not two', C.hide]], C.hud, 270);
+      status('The developer declares two separate runs of 5 chips. Each falls at or below the limit, and no data shows they are one.',
+        'Chips record which model they are training. This allows the regulator to reconcile runs that were declared as separate.');
     }
     if (id === 'intel') {
       const [hx, hy] = toScreen(iso(34, 10.3, 2)), sx = Math.min(W - 60, hx + 120), sy = 150;
@@ -622,8 +669,8 @@ function mountDCZoom(root, opts = {}) {
         tag(hx, hy - 10, 'suspected site', C.hide); }
       ctx.strokeStyle = on ? C.hud : '#6f6d66'; ctx.lineWidth = 1.2; ctx.strokeRect(sx - 7, sy - 5, 14, 10); ctx.beginPath(); ctx.moveTo(sx - 20, sy); ctx.lineTo(sx - 7, sy); ctx.moveTo(sx + 7, sy); ctx.lineTo(sx + 20, sy); ctx.stroke();
       pill(sx, sy - 20, 'satellite', on ? C.hud : '#6f6d66');
-      status('A data centre the regulator was never told about. No inspection, meter or log reaches it.',
-        'Satellites, cyber monitoring and human sources spot a new site with heavy power and cooling. It is grounds for suspicion, not proof: the evidence cannot be shown without exposing sources.');
+      status('A state might have several data centres that the regulator is never told about. These do not show up on any inspection, meter or log.',
+        'Satellites, cyber monitoring and human sources spot a new site with heavy power and cooling. It is grounds for suspicion but not proof, since the evidence cannot be shown without exposing sources.');
     }
     if (id === 'ins') {
       const ppl = [[-13.2, 6.6], [-12.4, 7.1], [-11.6, 6.5], [-10.8, 7.2], [-10, 6.6], [-12.8, 7.8], [-11.2, 7.9]];
@@ -631,8 +678,8 @@ function mountDCZoom(root, opts = {}) {
         ctx.beginPath(); ctx.arc(sx, sy - 9, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(sx - 2.5, sy - 5, 5, 6); });
       if (on) { const [sx, sy] = toScreen(iso(-10.8, 7.2, 0)); const t = P ? '"Some chips aren\'t registered."' : '"Some of our chips aren\'t on the registry."'; ctx.font = MONO();
         pill(sx + 14 + ctx.measureText(t).width / 2, sy - 30, t, C.hide); }
-      status('Staff at the site know what is going on, but have no safe way to say so, and nobody asks them.',
-        'A whistleblower programme and staff interviews. Anyone in on the secret might report it or slip up, and the more people involved, the more likely it is.');
+      status('Staff at the site have first-hand knowledge of what the developer is doing on the ground, but have no safe way to say so, and nobody asks them.',
+        'A whistleblower programme and staff interviews are rolled out. Anyone in on the circumvention technique might report it or slip up, and the more people involved, the more likely it is.');
     }
   }
 
@@ -658,28 +705,28 @@ function mountDCZoom(root, opts = {}) {
       else [0, 1].forEach(j => outline(GPU.filter(g => g.j === j), toScreen, C.hide, `run ${j + 1} · 5 chips`, true));
       const rows = !after ? [['1 run', 10]] : [['run 1', 5], ['run 2', 5]];
       rightCard([['Limit: up to 5 chips per run', C.exp], ...rows.map(([n, c]) => [`${n}: ${c} chips`, c > 5 ? C.hide : C.hud, c > 5 ? '→ must report' : '→ no report', c > 5 ? C.hide : C.hud])], C.hud, 290);
-      status('One training run on 10 chips. That is over the 5-chip limit, so it must be reported to the regulator.',
-        'The same chips declared as two runs of 5. Each is at the limit, so neither is reported. But they are still training one model together.');
+      status('One training run on 10 chips, which is over the 5-chip limit, so it must be reported to the regulator.',
+        'The same run is split and declared as two runs of 5 chips each. Since each run is at the limit, neither attracts the additional obligations, even though in reality they are training one model, which should attract these obligations.');
     }
     if (id === 'edit') {
       card(W - 284, 14, 270, [['Logs handed to the regulator', C.hud],
         ...GPU.map((g, n) => { const hit = n === HI; return [`chip ${String(n + 1).padEnd(2)} · ${hit && after ? 'idle' : 'training'}`, hit ? C.hide : C.txt, hit && after ? '← edited' : '', C.hide]; })], C.hud, 180);
       const [x, y] = chipXY(GPU[HI]); tag(x, y - 8, `chip ${HI + 1}`, C.hide);
       status('The logs show all 10 chips training, including chip 7 (orange).',
-        'Chip 7\'s log entry is edited to say "idle". The chip is still training, but the logs no longer show it, so the run looks smaller. (Or the developer hands over no logs at all.)');
+        'Chip 7\'s log entry is edited to say "idle". The chip is still training, but the logs no longer show it.');
     }
     if (id === 'relocate') status('Three racks of registered chips sit in the data hall, where the registry says they are.',
-      'The racks are driven to a secret site. The hall now has gaps (dashed), and the chips keep training somewhere the regulator does not know about.');
-    if (id === 'hidden') status('An empty plot. As far as anyone knows, there is nothing here.',
-      'A whole data centre is built here and filled with chips that were never registered. The regulator knows about neither.');
-    if (id === 'cloud') status('A cloud provider rents its chips to many customers. Nothing links it to the developer.',
-      'The developer rents chips through front companies: firms that look unrelated. The training runs on the provider\'s chips, so nothing changes at the developer\'s own sites.');
+      'The racks are transported to a secret site. The hall now has gaps (dashed), and the chips keep training in a site that the regulator is unaware of. The regulator is under the impression that the chips are idle.');
+    if (id === 'hidden') status('All chips are registered and run in a registered facility.',
+      'A whole data centre is built here and filled with chips that were never registered. The regulator is unaware of both the chips and the facility.');
+    if (id === 'cloud') status('All chips are registered and run in a registered facility.',
+      'The developer rents chips through unrelated shell companies. The training runs on rented chips which cannot be linked to the developer\'s own chips.');
     if (id === 'unreg') {                              // a registry list (not a tag on every chip, which overlap)
       card(W - 284, 14, 270, [['Registry (example IDs)', C.hud],
         ...GPU.map((g, n) => { const off = n === HI && after; return [`chip ${String(n + 1).padEnd(2)}`, n === HI ? C.hide : C.txt, off ? 'not registered' : 'ID ' + String(310 + n).padStart(4, '0'), n === HI ? C.hide : C.txt]; })], C.hud, 110);
       const [x, y] = chipXY(GPU[HI]); tag(x, y - 8, after ? 'no ID' : `chip ${HI + 1}`, C.hide, after);
-      status('Every chip has an ID on the registry, the regulator\'s list of chips. The list shows example IDs.',
-        'Chip 7 was never registered: it has no ID, so the regulator does not know it exists. It works like any other chip.');
+      status('Every chip has an ID on the registry, which is the regulator\'s list of chips. The list shows example IDs.',
+        'If the developer never registers chip 7, it will have no ID, and the regulator will not know it exists or account for workloads running on it. The developer can continue running training workloads on it if it is not discovered.');
     }
   }
   requestAnimationFrame(frame);

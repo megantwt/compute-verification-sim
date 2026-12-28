@@ -7,9 +7,9 @@ rates a comparable mechanism, and Baker et al. (2025) otherwise.
 # AI assistance: written with help from Claude (Anthropic), as allowed for the CS50 final project.
 
 READINESS = {
-    "today": {"label": "Today", "long": "Deployable today"},
+    "today": {"label": "Available today", "long": "Deployable today"},
     "near": {"label": "Nearer-term", "long": "Nearer-term: needs more development", "fails": "1 time in 6", "succeeds": "5 times in 6", "pct": 83},
-    "rd": {"label": "Longer-term", "long": "Longer-term: needs more research and development", "fails": "1 time in 3", "succeeds": "2 times in 3", "pct": 67},
+    "rd": {"label": "R&D required", "long": "R&D required: needs more research and development", "fails": "1 time in 3", "succeeds": "2 times in 3", "pct": 67},
 }
 
 # Checks are grouped by the question they answer. Some slots have a version usable today and a future version that needs R&D.
@@ -29,27 +29,27 @@ CHECKS = [
         "reveals": "A lot",
         "ready_note": "Ansari (2026) rates declarations and physical inspections as currently deployable. A formal chip registry is rated near-term.",
         "source": "Baseline for every layer in Baker et al. (2025); Ansari (2026), V6 and M7",
-        "one": "The developer declares every high-end AI chip and where it sits, and inspectors visit to check, like vehicle registration with spot checks. The registry is filled from chip sellers' sales records.",
-        "limits": "It cannot see chips that were never registered.",
+        "one": "The developer declares information about every high-end AI chip (including its location and the run it is working on), and inspectors visit to check, like vehicle registration with spot checks.",
+        "limits": "",
         "steps": ["Not funded", "Chips are declared", "Surprise spot checks", "Full stocktakes"],
         "step_help": [
             "",
-            "The Developer lists every chip and where it is. If chips go silent, inspectors mostly take the Developer's word that they were switched off, and they never count chips in person.",
-            "Inspectors visit a sample of chips in person. A \"switched off\" excuse is usually checked, and missing chips are found about half the time.",
-            "Every chip is physically accounted for. Excuses rarely survive, and missing chips are almost always noticed.",
+            "The developer lists every chip and where it is. If a chip is labelled as \"idle\", inspectors mostly take the developer's word for it, and they never count chips in person.",
+            "Inspectors visit a facility in person. \"Idle\" chips are checked, and missing chips are found about half the time.",
+            "Every chip is physically accounted for. Chips that are wrongly labelled as \"idle\" rarely go unnoticed.",
         ],
         # Between countries the same check works differently: the state keeps its own registry, so step 1 cross-checks it
         # against chipmakers' shipment records (no visit), and steps 2-3 are treaty inspections.
         "intl": {
             "name": "Registry and shipment records", "short": "Registry",
-            "one": "The state declares its chips, allowing regulators to cross-check that list against chipmakers' export records without visiting the data centre.",
-            "limits": "A count mismatch shows chips are missing somewhere, not where. If a state makes its own chips or smuggles them in, shipment records undercount.",
+            "one": "The state declares its imported chips, allowing regulators to cross-check that list against chipmakers' export records without visiting the data centre.",
+            "limits": "A count mismatch shows that chips are missing but does not show where the missing chips are. If a state makes its own chips or smuggles them in, the chip shipment records undercount.",
             "steps": ["Not funded", "Shipment cross-check", "Treaty spot inspections", "Treaty stocktakes"],
             "step_help": [
                 "",
-                "Compare the chips the state declares with chipmakers' export records. More chips shipped in than declared means some are hidden, though not where. Nobody visits, so it needs no permission keys.",
-                "Treaty inspectors visit a sample of declared chips. A \"switched off\" excuse is sometimes checked, and moved chips are sometimes missed, because the state prepares for visits.",
-                "Inspectors count every declared chip. Moved and silent chips are usually found, but each visit shows the rival a lot.",
+                "Compare the imported chips the state declares with chipmakers' export records. However, this does not show where the additional chips are or where they come from.",
+                "Treaty inspectors visit a sample of declared chips. Chips that have been labelled as \"idle\" are checked. The state might still be able to hide chips in advance since it is informed about spot inspections.",
+                "Inspectors count every declared chip. The visit is thorough, so moved and silent chips are usually identified.",
             ],
             "step_keys": [0, 2, 2],
             "reveals": "Little at step 1, a lot at steps 2-3",
@@ -68,10 +68,10 @@ CHECKS = [
         "reveals": "Only the claim",
         "ready_note": "Ansari (2026) rates attestation of training runs in trusted execution environments (V1) and FlexHEG guarantee processors (V3) as requiring R&D. Baker et al. (2025) note on-chip mechanisms pose unsolved technical problems.",
         "source": "On-chip layer, Baker et al. (2025); Ansari (2026), V1 and V3",
-        "one": "A protected area inside the chip (a trusted execution environment, or a FlexHEG guarantee processor) keeps sealed logs of its work and can prove claims. Hence, information like total training compute will be reported without revealing the model, its weights or its data.",
-        "limits": "Only chips with the hardware are covered. Side-channel attacks and a state tampering with its own chips can defeat it. If a chip hands over nothing, only the registry makes that silence stand out.",
+        "one": "The chip keeps sealed logs of its work and can prove claims in a trusted execution environment, or a FlexHEG guarantee processor. This allows information like total training compute to be reported without revealing the model, its weights or its data.",
+        "limits": "Not all chips can do this: only chips with the required hardware can seal their logs. Furthermore, the seals can still be tampered with. An attacker could work out a chip's secret key from physical clues such as its power use (a side-channel attack), or a state could help the developer tamper with its chips. Seals also only help with logs that are submitted to the regulator (in other words, a regulator cannot detect a run that was never disclosed).",
         "steps": ["Not funded", "On 1 in 3 chips", "On 2 in 3 chips", "On every chip"],
-        "dev_help": "Pay to build governance-grade attestation into chips. This is longer-term: development fails 1 time in 3, and you only find out when the audit runs.",
+        "dev_help": "Pay to build governance-grade attestation into chips. This needs R&D: development fails 1 time in 3, and you only find out when the audit runs.",
         "step_help": [
             "",
             "A third of chips keep sealed, attestable logs. Change or delete one of their logs and the seal breaks.",
@@ -92,15 +92,15 @@ CHECKS = [
         "reveals": "Only the claim",
         "ready_note": "Ansari (2026) rates proof of training and proof of learning as requiring R&D (V2), building on Shavit (2023).",
         "source": "Shavit (2023); Ansari (2026), V2",
-        "one": "During training, chips will log which model they are training and the data used, so a verifier can replay pieces and confirm a model came from the declared run, including that two \"separate\" runs are really one.",
+        "one": "During training, chips will log which model they are training and the data they used. This is akin to taking snapshots as the model is being trained. A regulator can rerun small, random parts of the training run to confirm that the declared run matches the snapshots. This also allows the regulator to match up separate runs that actually trained the same model, since the snapshots will show a run that continues from the exact state that a separate run left off.",
         "limits": "The protocols are still nascent, and replaying pieces needs a computer cluster both sides trust.",
         "steps": ["Not funded", "On 1 in 3 chips", "On 2 in 3 chips", "On every chip"],
-        "dev_help": "Pay to develop proof of training. This is longer-term: development fails 1 time in 3, and you only find out when the audit runs.",
+        "dev_help": "Pay to develop proof of training. This needs R&D: development fails 1 time in 3, and you only find out when the audit runs.",
         "step_help": [
             "",
-            "A third of chips record fingerprints of the model as it trains. If a \"separate\" run picks up where another left off, the fingerprints show it.",
-            "Two thirds of chips record fingerprints.",
-            "Every chip logs fingerprints, so a split training run is almost always exposed.",
+            "A third of chips record snapshots of the model as it trains. If a \"separate\" run picks up where another left off, the snapshots show it.",
+            "Two thirds of chips record snapshots.",
+            "Every chip logs snapshots, so a split training run is almost always exposed.",
         ],
         "card": {
             "proves": "A model was trained the way it was declared, including that two \"separate\" runs are really one.",
@@ -117,13 +117,13 @@ CHECKS = [
         "ready_note": "Ansari (2026): currently deployable for coarse detection; near-term for identifying AI training specifically.",
         "source": "Off-chip layer, Baker et al. (2025); Ansari (2026), M4",
         "one": "Compares how much electricity a registered site uses with the work it declared. In the game, each chip stands for thousands of real ones, so a few extra chips means many megawatts.",
-        "limits": "Small amounts of extra work hide in normal ups and downs. It sees the whole site total, and cannot see sites it does not know about.",
+        "limits": "Small amounts of extra power might go unnoticed since they can be reasonably attributed to the fluctuations in power draw.",
         "steps": ["Not funded", "Basic meters", "Calibrated meters", "Precision meters"],
         "step_help": [
             "",
-            "Basic meters notice extra chips once about 3 or more run at the site. Fewer hide in normal ups and downs.",
-            "Calibrated meters notice extra chips from about 2.",
-            "Precision meters can notice even 1 extra chip.",
+            "Basic meters allow regulators to notice when extra chips draw more power. Since the meters are not as finely calibrated, extra workloads are only discovered if significant. In this simulation, they only pick up on it reliably if 3 undeclared chips are drawing power.",
+            "Calibrated meters pick up smaller changes in power drawn. Since precision is higher, 2 undeclared chips can trigger the regulators to pay more attention.",
+            "Precision meters allow even 1 undeclared chip to alert regulators.",
         ],
         "card": {
             "proves": "A registered site is not using much more electricity than its declared work needs.",
@@ -145,8 +145,8 @@ CHECKS = [
         "step_help": [
             "",
             "Staff can report anonymously, and inspectors interview them once a year. The more people in on the secret, the more likely someone talks.",
-            "Reporting no longer costs staff their jobs, and interviews come every quarter.",
-            "Reports that check out are rewarded, and frequent interviews make it hard for a big team to keep its story straight.",
+            "Staff are legally protected should they choose to report, and interviews are conducted every quarter.",
+            "Staff who report circumvention that can be verified are rewarded, and frequent interviews make it hard for a big team to conceal the story.",
         ],
         "card": {
             "proves": "Nothing directly, but it can surface any kind of violation.",
@@ -168,8 +168,8 @@ CHECKS = [
         "step_help": [
             "",
             "Satellites watch for new buildings, power lines and cooling. Big secret facilities are easier to spot than small ones.",
-            "Adds cyber monitoring of the Developer's networks and suppliers.",
-            "Adds human sources inside the Developer. The strongest coverage, but the hardest evidence to share.",
+            "State B's intelligence agencies also monitor the digital activity of the developer and its suppliers, such as chip sellers, builders and power companies. This can reveal signs that satellites cannot see, such as large chip orders, payments through shell companies, or messages about an undeclared run.",
+            "Adds human sources inside the developer. The strongest coverage, but the hardest evidence to share.",
         ],
         "card": {
             "proves": "Grounds for suspicion, especially about large hidden facilities.",
@@ -183,13 +183,13 @@ CHECKS = [
 
 TRICKS = [
     {"id": "split", "short": "Split the run", "name": "Split the run", "icon": "ti-scissors", "subgoal": "1A", "people": 1,
-     "one": "Run the same training, but declare these chips as a separate, smaller run. No current verification method can tell that two declared runs are really one.",
+     "one": "Develop the model with the same training run, but declare these chips as separate, smaller runs. No current verification method can tell that two declared runs are actually part of a larger combined run.",
      "green": "Every log for these chips is genuine. The chips really did run, and their logs say so honestly. The trick is in how the work is described: one big training run is declared as two smaller runs.",
      "red": "Nothing deployable today can tell that two declared runs are really one. In the future, proof of training could: chips would fingerprint the model as it trains, showing the second run picks up exactly where the first one stopped. Each chip here also adds one more person who knows.",
      "crowd": 3,
      "why": "The logs are genuine, so only proof of training links the runs."},
     {"id": "edit", "short": "Tamper or withhold logs", "name": "Tamper with or withhold logs", "icon": "ti-pencil", "subgoal": "2A", "people": 2,
-     "one": "Run these chips at a registered site, then hand over doctored logs or none at all, whichever the checks are worse at catching. Either way, the extra training disappears from the paperwork.",
+     "one": "Run the AI chips at a registered site but edit the logs (or do not submit the logs) such that the additional training runs are not recorded.",
      "green": "The chips sit at a registered site and look normal. Their logs of the extra training are either doctored (with every fingerprint recalculated so the chain still lines up) or not handed over at all, with a claim that the chips were switched off.",
      "red": "These chips still run at a registered site, so they add electricity that power meters notice. Doctored logs break the seal on attested chip logs, and missing logs stand out to registry inspectors. Each chip also needs 2 people who know.",
      "crowd": 3,
@@ -199,7 +199,7 @@ TRICKS = [
      "green": "", "red": "", "crowd": 3,
      "why": "The registry knows these chips exist, so their silence stands out."},
     {"id": "unreg", "short": "Unregistered chips", "name": "Unregistered chips", "icon": "ti-cpu", "subgoal": "2B.1", "people": 4,
-     "one": "Use chips that are not on the registry, at a registered site. The Regulator doesn't know these chips exist, and they keep no logs.",
+     "one": "Use chips that are not on the registry at a registered site, so the regulator does not know these chips exist.",
      "green": "These chips are not on the registry, so the Regulator does not know they exist. They produce no logs, so log-based checks have nothing to look at.",
      "red": "They still run at a registered site, so they add electricity that power meters notice. Each chip needs 4 people who know.",
      "crowd": 3,
@@ -211,13 +211,13 @@ TRICKS = [
      "crowd": 2,
      "why": "The chips are registered, so inspections and attested logs can expose the move."},
     {"id": "hidden", "short": "Hidden data centre", "name": "Hidden data centre", "icon": "ti-building-warehouse", "subgoal": "2B.2", "people": 8,
-     "one": "Run unregistered chips in a facility nobody knows exists. With no known site and no known chips, there is nothing for any technical check to look at.",
+     "one": "Run unregistered chips in a facility the regulator does not know exists. With no known site and no known chips, there is nothing for any technical check to look at.",
      "green": "Unregistered chips in a facility nobody knows about. There are no logs and no meters, so on-site checks have nothing to look at.",
      "red": "Only people and intelligence can find it. Every chip here needs 8 people who know, so insiders are increasingly likely to give it away as it grows, and a bigger facility is easier for spies to spot from outside.",
      "crowd": 2,
      "why": "Nothing on site to inspect. Only people and intelligence can find it."},
-    {"id": "cloud", "short": "Rent cloud compute", "name": "Rent cloud compute through front companies", "icon": "ti-cloud", "subgoal": "2B.1", "people": 3,
-     "one": "Rent chips from a cloud provider under front companies, so the training never touches your own sites or chips. Your registry, meters and logs all look clean.",
+    {"id": "cloud", "short": "Rent cloud compute", "name": "Rent cloud compute through shell companies", "icon": "ti-cloud", "subgoal": "2B.1", "people": 3,
+     "one": "Rent chips from a cloud provider under shell companies, so the training is not run on the developer's registered sites or chips.",
      "green": "The extra training runs on a cloud provider's chips, booked by companies that look unrelated to you. Nothing at your own sites changes, so on-site checks see nothing.",
      "red": "Attested chip logs on the provider's chips can tie the training run to its real owner. Otherwise only people in on the secret, or spies, can give it away. Each chip needs 3 people who know.",
      "crowd": 3,
@@ -232,10 +232,10 @@ SCENARIOS = {
         "rule": "Companies may train an AI model on up to 5 chips without reporting it. Anything of larger scale must be reported to the regulator.",
     },
     "int": {
-        "name": "International", "prover": "State A", "Prover": "State A",
+        "name": "International", "prover": "the developer in State A", "Prover": "The developer in State A",
         "verifier": "State B", "Verifier": "State B",
         "prover_tag": "State A", "verifier_tag": "State B",
-        "rule": "State A and State B agreed that neither will train an AI model on more than 5 chips without declaring it. State B checks State A.",
+        "rule": "State A and State B agreed that neither will let its developers train an AI model on more than 5 chips without declaring it. State B checks State A.",
     },
 }
 
@@ -248,10 +248,10 @@ TRICK_IDS = [t["id"] for t in TRICKS if not t.get("variant_of")]
 
 # Shown on the Developer page only once doing more of a technique really does make it easier to catch.
 RISK = {
-    "edit": "Hidden work at a registered site still draws electricity. Do too much of it, and power meters start to notice.",
-    "unreg": "Unregistered chips still draw electricity at a registered site. Run too many, and power meters start to notice.",
-    "relocate": "Moving more chips takes more people, and every extra person is someone who might talk.",
-    "hidden": "A bigger hidden site needs more people to build and run it, and every extra person is someone who might talk.",
+    "edit": "Hidden work at a registered site still draws electricity. If you rely too much on this, the inflated power meter readings will be suspicious.",
+    "unreg": "Unregistered chips still draw electricity at a registered site. Hence, running too many can cause suspicion since the power readings become inflated.",
+    "relocate": "Moving more chips involves more people, and every extra person increases the risk that the developer is exposed.",
+    "hidden": "A bigger hidden site needs more people to build and run it, and every extra person increases the risk that the developer is exposed.",
 }
 ALL_TRICK_IDS = [t["id"] for t in TRICKS]
 CHECK = {c["id"]: c for c in CHECKS}
