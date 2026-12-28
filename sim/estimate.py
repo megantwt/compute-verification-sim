@@ -187,15 +187,15 @@ def label(cid, layout):
     """
     on, ppl = on_site(layout), people(layout)
     return {
-        "reg": "Registry inspections find chips that went silent or went missing",
-        "logs": "Attested chip logs show altered records, or tie rented chips to the real owner",
-        "snap": "Proof of training links the \"separate\" models",
+        "reg": "Inspectors find registered chips that are missing or sent no logs",
+        "logs": "Attested chip logs show altered logs, or tie rented chips to the developer",
+        "snap": "Proof of training links the \"separate\" runs",
         "loc": "Location tracking shows moved chips are not where they are registered",
         "taps": "Network taps see traffic from chips that should be quiet",
-        "pow": f"Power meters see {on} extra chip{'s' if on != 1 else ''} of electricity at a declared site",
-        "ins": f"An insider reports it or slips up in an interview ({ppl} people in on the secret)",
+        "pow": f"Power meters see {on} extra chip{'s' if on != 1 else ''} drawing electricity at a registered site",
+        "ins": f"An insider reports it or slips up in an interview ({ppl} people know)",
         "kyc": "Cloud customer checks trace the front companies back to the developer",
-        "intel": "Spies spot the hidden chips",
+        "intel": "Intelligence agencies find signs of the hidden chips",
     }[cid]
 
 

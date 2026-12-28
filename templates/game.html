@@ -1,6 +1,12 @@
 {% extends "layout.html" %}
 {% block main %}
+{# Front page: title, one line and Start on the left, the wave on the right (layout: "Front page" in style.css).
+   The buttons appear once the game's content has loaded. #}
+<div class="front">
 {% include "_hero.html" %}
+<p class="hook">If AI developers circumvent disclosure requirements, can regulators catch them?</p>
+<div class="acts" hidden><button class="go acc" onclick="startIntro(1)">Start</button><button class="skip" onclick="startIntro(11)">Skip to the game →</button></div>
+</div>
 <div id="w-nav" class="bar-top"></div>
 <div id="w"><p class="dim">Loading…</p></div>
 <noscript><p>This game needs JavaScript.</p></noscript>

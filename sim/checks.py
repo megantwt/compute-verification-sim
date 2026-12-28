@@ -45,19 +45,24 @@ def check_registry(db, rng, level):
     if silent:
         if rng.random() < P.REGISTRY_CONFIRM[level]:
             hit = True
-            notes.append(f"{len(silent)} registered chip(s) sent nothing, and inspectors confirmed they were not switched off.")
+            notes.append(f"{chips_n(len(silent))} sent no logs, and inspectors confirmed that they were not idle.")
         else:
-            notes.append(f"{len(silent)} registered chip(s) sent nothing, but inspectors accepted that they were switched off.")
+            notes.append(f"{chips_n(len(silent))} sent no logs, but inspectors accepted that they were idle.")
     # Field work: spot checks count chips in person at their registered site.
     moved = db.execute("SELECT COUNT(*) FROM registry r JOIN chips c ON c.id = r.chip_id "
                        "WHERE c.facility_id != r.facility_id").fetchone()[0]
     if moved:
         if rng.random() < P.REGISTRY_FIND_MOVED[level]:
             hit = True
-            notes.append(f"Inspectors counted the chips in person and found {moved} missing from the declared site.")
+            notes.append(f"Inspectors counted the chips in person and found {moved} missing.")
         else:
-            notes.append("Inspectors did not count chips in person, so the missing chips went unnoticed.")
-    return hit, " ".join(notes) or "Every registered chip handed in its records and is where it should be."
+            notes.append("Inspectors did not count the chips in person, so nobody noticed that some were missing.")
+    return hit, " ".join(notes) or "Every registered chip sent its logs and is where it should be."
+
+
+def chips_n(n):
+    """Write a number of chips in words, e.g. "1 registered chip" or "2 registered chips"."""
+    return f"{n} registered chip{'s' if n != 1 else ''}"
 
 
 def verify_chain(db, chip_id, key):
@@ -92,17 +97,17 @@ def verify_chain(db, chip_id, key):
     prev = "genesis"
     for i, (seq, week, run_id, flop, prev_hash, h, sig) in enumerate(rows):
         if seq != i:
-            return f"entry {i} is missing"
+            return "was partly removed, which broke its final seal"
         if prev_hash != prev or entry_hash(chip_id, seq, week, run_id, flop, prev_hash) != h:
-            return f"entry {seq} breaks the hash chain"
+            return f"for week {week} was changed, which broke the link between its pages"
         if not sig or not hmac.compare_digest(sig, sign(key, h)):
-            return f"entry {seq} (week {week}) does not match the chip's seal"
+            return f"for week {week} was changed, which broke its seal"
         prev = h
     last_seq, last_hash, head_sig = head
     if last_seq != len(rows) - 1 or last_hash != prev:
-        return "the chain does not end where the chip says it ends"
+        return "was partly removed, which broke its final seal"
     if not head_sig or not hmac.compare_digest(head_sig, sign(key, head_message(last_seq, last_hash))):
-        return "the chip's sealed end-of-log marker does not match: entries were removed"
+        return "was partly removed, which broke its final seal"
     return None
 
 
@@ -128,8 +133,8 @@ def check_logs(db, rng, level, scenario="dom"):
             bad.append((chip_id, problem))
     if bad:
         chip_id, problem = bad[0]
-        return True, f"Chip {chip_id}: {problem}." + (f" ({len(bad)} chips fail.)" if len(bad) > 1 else "")
-    return False, "Every chip with signed logging has an intact, correctly sealed log."
+        return True, f"Chip {chip_id}'s log {problem}." + (f" The seals on {len(bad)} chips were broken in total." if len(bad) > 1 else "")
+    return False, "Every chip with attested logs has its seals intact."
 
 
 def check_snapshots(db, rng, level):
@@ -154,8 +159,8 @@ def check_snapshots(db, rng, level):
         % ",".join("?" * len(model1)), (c, *model1)).fetchone()]
     if linked:
         total = sum(r[0] for r in db.execute("SELECT chips FROM declared_runs"))
-        return True, f"Model-2 continues Model-1's training. Together they used {total} chips, over the limit."
-    return False, "No declared model's snapshots link back to another."
+        return True, f"Run 2 continues training the model from Run 1. Together they used {total} chips, which is over the threshold."
+    return False, "No snapshots show that one declared run continues from another."
 
 
 def check_location(db, rng, level):
@@ -212,16 +217,17 @@ def check_power(db, rng, level):
     expected, measured = row
     excess = measured / expected - 1
     sigma = P.POWER_NOISE[level]
+    used = f"The site used {abs(excess):.0%} {'more' if excess >= 0 else 'less'} power than the declared runs needed."
     if excess <= P.POWER_ALARM_SIGMAS * sigma:
-        return False, f"Site used {excess:+.0%} versus declared work, within normal ups and downs (alarm above {P.POWER_ALARM_SIGMAS * sigma:.0%})."
+        return False, f"{used} This is within normal fluctuations, so nobody followed up."
     # Field work: an alarm sends inspectors to the site. They find hidden
     # chips only if some are really running there.
     extra = db.execute(
         "SELECT COUNT(*) FROM truth t JOIN chips c ON c.id = t.chip_id "
         "WHERE c.facility_id = 1 AND t.role IN ('edit', 'withhold', 'unreg')").fetchone()[0]
     if extra:
-        return True, f"Site used {excess:+.0%} versus declared work. Inspectors followed up and found the extra chips."
-    return False, f"Site used {excess:+.0%} versus declared work. Inspectors followed up but found nothing (a false alarm)."
+        return True, f"{used} Inspectors followed up and found the extra chips."
+    return False, f"{used} Inspectors followed up but found nothing, so this was a false alarm."
 
 
 def _people(db, rng, chance):
@@ -254,8 +260,8 @@ def check_insiders(db, rng, level, scenario):
     from .estimate import insider_chance
     knowers, hits = _people(db, rng, insider_chance(P.SCENARIOS[scenario], level))
     if hits:
-        return True, f"{hits} of the {knowers} people in on the secret reported it or slipped up in an interview."
-    return False, f"All {knowers} people in on the secret stayed quiet and kept their stories straight."
+        return True, f"{hits} of the {knowers} people who knew reported it or slipped up in an interview."
+    return False, f"None of the {knowers} people who knew gave it away."
 
 
 def _rented(db):
@@ -301,14 +307,14 @@ def check_intelligence(db, rng, level):
     hidden, unreg, rented = count("hidden") + count("relocate"), count("unreg"), count("cloud")
     found = []
     if rented and rng.random() < P.SPY_CLOUD_CAP[level] * rented / P.HIDDEN_CHIPS:
-        found.append("front companies renting cloud compute for the developer")
+        found.append("shell companies renting cloud compute for the developer")
     if hidden and rng.random() < P.SPY_HIDDEN_CAP[level] * (hidden / P.HIDDEN_CHIPS) ** P.SPY_HIDDEN_EXP:
-        found.append(f"a hidden facility with about {hidden} chip(s)")
+        found.append(f"a hidden data centre with about {hidden} chip{'s' if hidden != 1 else ''}")
     if unreg and rng.random() < P.SPY_UNREG_CAP[level] * unreg / P.HIDDEN_CHIPS:
-        found.append("unregistered chips at a declared site")
+        found.append("unregistered chips at a registered site")
     if found:
-        return True, "Spies reported " + " and ".join(found) + ". This cannot be shown without exposing sources."
-    return False, "Spies found nothing."
+        return True, "Intelligence agencies found signs of " + " and ".join(found) + ". This evidence cannot be shown without exposing sources."
+    return False, "Intelligence agencies found nothing."
 
 
 def run_all(db, rng, scenario, levels, works):
