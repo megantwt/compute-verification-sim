@@ -226,7 +226,7 @@ def check_power(db, rng, level):
         "SELECT COUNT(*) FROM truth t JOIN chips c ON c.id = t.chip_id "
         "WHERE c.facility_id = 1 AND t.role IN ('edit', 'withhold', 'unreg')").fetchone()[0]
     if extra:
-        return True, f"{used} Inspectors followed up and found the extra chips."
+        return True, f"{used} Regulators would have followed up and found the extra chips."
     return False, f"{used} Inspectors followed up but found nothing, so this was a false alarm."
 
 

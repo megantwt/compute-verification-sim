@@ -1,8 +1,5 @@
 {% extends "layout.html" %}
 {% block title %}How this result was worked out · Compute Verification Simulator{% endblock %}
-{% set ROLE = {'legal': 'Declared run', 'split': 'Split run', 'edit': 'Logs tampered with', 'delete': 'Logs tampered with', 'withhold': 'Logs withheld', 'cloud': 'Rented through shell companies',
-               'unreg': 'Unregistered', 'relocate': 'Moved to a secret site', 'hidden': 'Hidden data centre'} %}
-{% set RUN = {'Model-1': 'Run 1', 'Model-2': 'Run 2'} %}
 {% set LAYERC = {'Chips': 'var(--l-on)', 'Activity': 'var(--l-off)', 'Training': 'var(--l-int)', 'Cloud': 'var(--l-base)', 'People': 'var(--l-per)'} %}
 {% set SHORT = {'legal': 'Declared run', 'split': 'Split run', 'edit': 'Logs tampered with', 'delete': 'Logs tampered with', 'withhold': 'Logs withheld', 'cloud': 'Rented cloud compute',
                 'unreg': 'Not registered', 'relocate': 'Moved to a secret site', 'hidden': 'Hidden data centre'} %}
@@ -14,62 +11,6 @@
 {# n small figures in a row (the people who know). #}
 {% macro people(n) %}<span class="wk-people" aria-hidden="true">{% for _ in range(n) %}<svg viewBox="0 0 12 14"><use href="#g-person"/></svg>{% endfor %}</span>{% endmacro %}
 {% macro pct(v) %}{{ (v * 100) | round | int }}%{% endmacro %}
-
-{# Drop-down: one hidden chip's log, page by page. #}
-{% macro chip_log(y) %}
-<details class="inside"><summary>See inside one hidden chip's logs</summary>
-{% if y %}
-  <p class="dim small">A chip's log works like a diary with one page per week. Each page carries a code that links it to the page before. If a chip keeps attested logs, it also stamps every page with a seal that only that chip can make. A developer can rewrite the pages and the codes, but it cannot copy the seal.</p>
-  <div class="mono">Chip {{ y.chip }} · {{ ROLE[y.role] }} · {{ 'keeps attested logs' if y.signed else 'no attested logs' }}</div>
-  <div class="pages">
-    {% for w in range(8) %}
-      {% set e = y.logs | selectattr('week', 'equalto', w) | first %}
-      {% if not loop.first %}<span class="link"></span>{% endif %}
-      {% if e %}
-      <div class="page {{ 'badseal' if e.seal_ok == False }}"><div class="wk">Week {{ w }}</div><div>{{ 'trained' if e.flop > 0 else 'idle' }}</div>
-        <span class="seal" style="background:{{ 'var(--grn)' if e.seal_ok else ('var(--red)' if e.seal_ok == False else 'var(--line2)') }}" title="{{ 'Seal intact' if e.seal_ok else ('Seal broken' if e.seal_ok == False else 'No seal') }}"></span></div>
-      {% else %}
-      <div class="page" style="border-style:dashed;border-color:color-mix(in oklab, var(--red) 60%, transparent)"><div class="wk">Week {{ w }}</div><div style="color:var(--red)">removed</div></div>
-      {% endif %}
-    {% endfor %}
-    <span class="link"></span><div class="page {{ 'badseal' if y.end_ok == False }}"><div class="wk">End of log</div>
-      <span class="seal" style="background:{{ 'var(--grn)' if y.end_ok else ('var(--red)' if y.end_ok == False else 'var(--line2)') }}"></span></div>
-  </div>
-  <div class="mono" style="margin-top:6px">Seal: <span style="color:var(--grn)">●</span> intact · <span style="color:var(--red)">●</span> broken · <span style="color:var(--line-ui)">●</span> none</div>
-  <p class="small" style="margin:10px 0 0">
-  {% if y.role == 'split' %}This log is genuine: the chip really did this work. The developer hid it by declaring it as part of a separate run, not by changing the log.
-  {% elif not y.signed %}This chip does not keep attested logs, so its pages have no seal. The developer {{ 'removed the pages that showed the extra training' if y.role == 'delete' else 'changed them to say "idle"' }}, and nothing shows it.
-  {% elif y.status and y.role == 'delete' %}The developer removed the pages that showed the extra training. The remaining pages still look normal, but the chip also seals the end of its log, and that seal no longer matches.
-  {% elif y.status %}The developer changed the pages to say "idle". It could rewrite the codes that link the pages, but it could not remake the chip's seals, so the seals on the changed pages are broken.
-  {% else %}State A helped the developer tamper with this chip and forge its seals, so the changed pages look genuine. When a state is helping, attested logs only work if the chip itself resists tampering.{% endif %}
-  </p>
-  <details style="margin-top:8px"><summary>Show technical detail</summary>
-    <table class="data" style="font-family:var(--font-mono)">
-      <tr><th>Page</th><th>Week</th><th>Run</th><th>Compute used</th><th>Code of the previous page</th><th>Code of this page</th><th>Seal</th></tr>
-      {% for e in y.logs %}<tr><td>{{ e.seq }}</td><td>{{ e.week }}</td><td>{{ RUN.get(e.run_id, e.run_id) }}</td><td>{{ e.flop }}</td><td>{{ e.prev_hash[:12] }}…</td><td>{{ e.entry_hash[:12] }}…</td><td style="color:{{ 'var(--grn)' if e.seal_ok else ('var(--red)' if e.seal_ok == False else 'var(--dim)') }}">{{ 'intact' if e.seal_ok else ('broken' if e.seal_ok == False else 'none') }}</td></tr>{% endfor %}
-    </table>
-    <p class="dim small">The codes are SHA-256 hashes. The seals are HMACs made with a key held inside the chip, standing in for the public-key signatures that real hardware would use.</p>
-  </details>
-{% else %}
-  <p class="dim small">The regulator has no logs from any of the hidden chips, because withheld logs, unregistered chips and chips at a hidden data centre or cloud provider leave nothing to read.</p>
-{% endif %}
-</details>
-{% endmacro %}
-
-{# Drop-down: how snapshots link the two declared runs (only when the run was split). #}
-{% macro snapshots() %}
-<details class="inside"><summary>See how snapshots link the runs</summary>
-  <p class="dim small">Chips take snapshots of the model as it trains. Each snapshot links back to the one before it.</p>
-  {% if d.model2 %}
-  <div class="pages">
-    {% for s in d.model1 %}{% if not loop.first %}<span class="link"></span>{% endif %}<div class="photo"><i class="ti ti-photo" aria-hidden="true"></i>Run 1</div>{% endfor %}
-    {% for s in d.model2 %}<span class="link {{ 'broken' if not s.linked }}" style="{{ 'background:var(--amb);width:22px' if s.linked else '' }}"></span><div class="photo" style="border-color:var(--amb)"><i class="ti ti-photo" style="color:var(--amb)" aria-hidden="true"></i>Run 2</div>{% endfor %}
-  </div>
-  <p class="small" style="margin:10px 0 0">{% if d.model2 | selectattr('linked') | list %}The first snapshot of Run 2 links back to the last snapshot of Run 1. They are one training run, and together they used more chips than the threshold allows.{% else %}State A helped the developer forge this link, so Run 2 looks like a new model. When a state is helping, proof of training only works if the chip itself resists tampering.{% endif %}</p>
-  {% elif levels.get('snap') %}<p class="small">You paid for proof of training, but none of the chips in the split run were recording snapshots in this audit.</p>
-  {% else %}<p class="small">{{ 'You did not pay for proof of training' if as_regulator else 'Proof of training is not available today' }}, so no snapshots were taken and the split was not detected. This method still needs R&amp;D, but it is the only one designed to catch a split run.</p>{% endif %}
-</details>
-{% endmacro %}
 
 {% block main %}
 {# Two small drawings used across the page: a chip and a person. #}
@@ -132,7 +73,7 @@
         </div>
         <div class="wk-how">
           <div class="mono">How it was worked out</div>
-          <p class="dim small">Each technique needs a set number of people per chip. Multiply that by the chips hidden with it, then add the techniques together: {% for id, n in layout.items() if n and id in TRICK %}{{ n * TRICK[id].people }}{{ ' + ' if not loop.last }}{% endfor %} = {{ d.staff }}.</p>
+          <p class="dim small">Each technique will require a set number of people to orchestrate. Multiply that by the chips hidden with it, then add the techniques together: {% for id, n in layout.items() if n and id in TRICK %}{{ n * TRICK[id].people }}{{ ' + ' if not loop.last }}{% endfor %} = {{ d.staff }}.</p>
         </div>
       </div>
 
@@ -156,7 +97,8 @@
         </div>
         <div class="wk-how">
           <div class="mono">How it was worked out</div>
-          <p class="dim small">Each undeclared chip running at the registered site adds about {{ pct(power_share) }} to the power reading. Here that is {{ on }} chip{{ '' if on == 1 else 's' }}, so about {{ pct(power_share * on) }}. The reading differs a little from this because real meters are not exact. Split runs add nothing, because that work is declared, and the meter cannot see chips at other sites.</p>
+          {# With no undeclared chip at the registered site, whatever the meter shows above or below the need is its own error. #}
+          <p class="dim small">{% if on %}Each undeclared chip running at the registered site adds about {{ pct(power_share) }} to the power reading. Here that is {{ on }} chip{{ '' if on == 1 else 's' }}, so about {{ pct(power_share * on) }}. {% set gap = '%.0f' | format((ratio - 1 - power_share * on) | abs * 100) %}{% if gap != '0' %}The reading differs a little ({{ gap }}%) from this because real meters are not exact.{% endif %}{% else %}No undeclared chip runs at the registered site in this plan, so the plan adds nothing to the reading. {% if '%.0f' | format(over * 100) == '0' %}The meter read what the declared runs needed.{% else %}The {{ '%.0f' | format(over * 100) }}% is the meter's own error: real meters are not exact.{% endif %}{% endif %} Split runs add nothing, because that work is declared, and the meter cannot see chips at other sites.</p>
         </div>
         {% else %}
         <div class="wk-what">
@@ -191,7 +133,7 @@
           {% if silent %}{{ silent | length }} chip{{ '' if silent | length == 1 else 's' }} sent no logs.{% endif %}
           {% if moved %}{{ moved | length }} chip{{ ' was' if moved | length == 1 else 's were' }} moved to a secret site.{% endif %}
           {% if not mis %}This plan withheld no logs and moved no chips.{% endif %}
-          {% if never %}{{ never | length }} hidden chip{{ ' is' if never | length == 1 else 's are' }} not on the registry at all, so {{ 'it' if never | length == 1 else 'they' }} cannot show up as a mismatch.{% endif %}</p>
+          {% if never %}Although {{ never | length }} hidden chip{{ ' is' if never | length == 1 else 's are' }} not on the registry at all, this does not show up as a mismatch.{% endif %}</p>
         </div>
       </div>
     </div>
@@ -200,6 +142,7 @@
   {# ---- Screen 3: what each check found in this example audit ---- #}
   <section class="wk-s">
     <div class="sec-h sub"><h3>3. Results of each check</h3></div>
+    <p class="dim wk-note">The simulator runs these checks manually on the back end, mimicking how the checks would actually be done in reality. These are the results.</p>
     <div class="wk-cards">
     {% for c in d.cards %}
     <div class="pnl wk-card {{ 'hit' if c.fired }}">
@@ -209,24 +152,9 @@
       <p class="dim" style="margin:10px 0 12px">{{ c.detail }}</p>
       {{ bar(c.p, 'blu') }}
       <div class="small" style="margin-top:8px">On its own, this check has a <span style="color:var(--blu)">{{ pct(c.p) }}</span> chance of catching this plan.</div>
-      {% if c.check == 'logs' %}{{ chip_log(d.diary) }}{% endif %}
-      {% if c.check == 'snap' and layout.split %}{{ snapshots() }}{% endif %}
     </div>
     {% else %}<p class="dim">You did not run any checks.</p>{% endfor %}
     </div>
-    {% if d.unfunded_targets.split or d.unfunded_targets.relocate or d.unfunded_targets.hidden %}
-    <div class="pnl gap wk-gaps">
-      {% if d.unfunded_targets.split %}<p><b>No check here can detect the split run.</b> <span class="dim small">The logs are genuine, so none of these checks can tell that the two declared runs trained one model. Proof of training could, because its snapshots would show Run 2 starting exactly where Run 1 stopped.</span></p>{% endif %}
-      {% if d.unfunded_targets.relocate %}<p><b>No check here can detect the moved chips.</b> <span class="dim small">Inspections would find that the chips are missing, and attested chip logs would show that they were not really idle.</span></p>{% endif %}
-      {% if d.unfunded_targets.hidden %}<p><b>Most checks cannot reach a hidden data centre.</b> <span class="dim small">Its chips are unregistered and it has no power meter. Only insiders and, between countries, national intelligence can expose it.</span></p>{% endif %}
-    </div>
-    {% endif %}
-    {% if not levels.get('logs') or (layout.split and not levels.get('snap')) %}
-    <div class="pnl wk-more">
-      {% if not levels.get('logs') %}{{ chip_log(d.diary) }}{% endif %}
-      {% if layout.split and not levels.get('snap') %}{{ snapshots() }}{% endif %}
-    </div>
-    {% endif %}
   </section>
 
   {# ---- Screen 4: the checks' chances combined into one ---- #}

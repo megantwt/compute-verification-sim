@@ -468,15 +468,6 @@ details summary { cursor: pointer; font-size: calc(var(--t-fs) * .88); color: va
 .badge.hit { color: var(--red); border: 1px solid color-mix(in oklab, var(--red) 50%, transparent); background: color-mix(in oklab, var(--red) 10%, transparent); }
 .badge.sus { color: var(--amb); border: 1px solid color-mix(in oklab, var(--amb) 50%, transparent); background: color-mix(in oklab, var(--amb) 10%, transparent); }
 .badge.miss { color: var(--dim); border: 1px solid var(--line2); }
-.pages { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-top: 8px; }
-.page { width: 54px; height: 66px; border-radius: 5px; border: 1px solid var(--line2); background: var(--panel2); font-size: calc(var(--t-fs) * .7); padding: 4px; position: relative; }
-.page .wk { font-family: var(--font-mono); color: var(--dim); }
-.page .seal { position: absolute; bottom: 4px; right: 4px; width: 14px; height: 14px; border-radius: 50%; }
-.page.badseal { border-color: color-mix(in oklab, var(--red) 70%, transparent); }
-.link { width: 10px; height: 2px; background: var(--line2); }
-.link.broken { background: var(--red); }
-.photo { width: 70px; height: 52px; border-radius: 5px; border: 1px solid var(--line2); background: var(--panel2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(var(--t-fs) * .7); }
-.photo i { font-size: 16px; color: var(--dim); }
 
 .catch-t tfoot td { border-top: 1px solid var(--line-ui, var(--line)); padding-top: 10px; font-size: calc(var(--t-fs) * .72); text-align: center; color: var(--dim); white-space: normal; line-height: 1.25; }
 .catch-t tfoot td.r { text-align: left; color: inherit; }
@@ -618,13 +609,8 @@ canvas.dcz { cursor: pointer; }
 .seg button.dsc-int:not(.on):hover { color: var(--vio); }
 
 
-/* a hidden-plan technique that no check covers (worked-out page) */
-.pnl.gap { border-color: color-mix(in oklab, var(--amb) 45%, transparent); }
 .steps.bar { grid-template-columns: auto repeat(5, auto); }
 .step.b { --role: var(--txt); }
-.inside { margin-top: 10px; } .inside summary { cursor: pointer; }
-.wrap .page { width: 74px; height: auto; min-height: 84px; padding: 6px 6px 24px; }
-.wrap .page, .wrap .page * { font-size: 12px !important; line-height: 1.35; }
 
 /* ==== Phones and touch screens ====
    Everything below applies only at phone width (760px and under) or on touch screens; desktop is unchanged.
@@ -726,15 +712,11 @@ button, a, summary, .grp, .bin, .term { touch-action: manipulation; }
   .diff-t tr + tr { margin-top: 16px; } .diff-t td { border: 0; padding: 4px 0; } .diff-t td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--dim); } .diff-t td[data-l="Between countries"]::before { color: var(--vio); }
   .rd-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } .rd-row > div:empty { display: none; }
 
-  /* worked-out page */
-  .wrap .page, .wrap .page * { font-size: 11px !important; line-height: 1.35; } .pages:has(.page) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .pages:has(.page) .link { display: none; }
-  .page { width: auto !important; height: auto; min-height: 78px; padding: 6px 6px 22px; } .page .seal { width: 12px; height: 12px; }
   table.data { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
   .about a, .about dd { overflow-wrap: anywhere; }
 }
 @media (max-width: 360px) { .brand .mark { display: none; } .top nav a { padding: 6px 9px; } .steps.bar { gap: 2px; } .steps.bar .step { padding: 6px 3px; } .steps.bar .step, .steps.bar .step .t, .wrap .steps.bar .step .t-short { font-size: 11.5px !important; } .abar button.go { padding: 0 12px; } }
 
-@media (max-width: 760px) { table.data.people { display: table; white-space: normal; } }
 
 /* ==== Front page and the introduction (Basics, Context, Game) ==== */
 :root { --acc: var(--txt);                                               /* the introduction's accent: white (the game's colours stay for the roles: amber Developer, blue Regulator) */
@@ -849,10 +831,10 @@ html.worked-on .wk-chip { opacity: 0; transform: translateY(6px); } html.worked-
 .wk-reg svg { width: 18px; height: 18px; color: var(--dim); } .wk-reg .bad { border-color: var(--red); color: var(--red); } .wk-reg .bad svg { color: var(--red); } .wk-reg .ghost { border-style: dashed; color: var(--faint); } .wk-reg .ghost svg { color: var(--faint); }
 .wrap .wk-reg.wk-reg.wk-reg span { font-size: 9.5px !important; }
 /* Screen 3: one box per check */
+.wk-note { margin: 0 0 14px; max-width: 78ch; }
 .wk-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: var(--t-gap); } .wk-cards .wk-card { margin: 0; }
 .wk-card .hd { display: flex; align-items: flex-start; gap: 10px; } .wk-card .hd > div { flex: 1; min-width: 0; } .wrap .wk-card.wk-card.wk-card .hd > i { font-size: 22px !important; margin-top: 1px; }
 .wk-card.hit { border-color: color-mix(in oklab, var(--red) 45%, transparent); }
-.wk-gaps p { margin: 0; } .wk-gaps p + p { margin-top: 8px; } .wk-gaps b { font-weight: 500; color: var(--amb); } .wk-s .wk-gaps, .wk-s .wk-more { padding-top: 16px; padding-bottom: 16px; } .wk-more .inside:first-child { margin-top: 0; }
 /* Screen 4: the sum */
 .wk-result { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: var(--t-border) solid var(--line); } .wk-result .wk-big { margin: 0; }
 .wrap .wk-result.wk-result.wk-result .wk-big { font-size: 52px !important; }
