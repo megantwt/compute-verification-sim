@@ -129,8 +129,8 @@ html[data-labelcase="upper"] .mono, html[data-labelcase="upper"] .ghd, html[data
     color-mix(in oklab, var(--glow-col) calc(var(--t-cursor-a) * 1%), transparent), transparent 70%); }
 html[data-cursor="page"] .cursor-glow, html[data-cursor="both"] .cursor-glow { display: block; }
 .wrap { position: relative; z-index: 1; }
-.pnl:not(.sticky), .av, .bucket, .empty { position: relative; }
-html[data-cursor="cards"] :is(.pnl, .av, .bucket, .empty)::after, html[data-cursor="both"] :is(.pnl, .av, .bucket, .empty)::after {
+.pnl:not(.sticky), .av, .empty { position: relative; }
+html[data-cursor="cards"] :is(.pnl, .av, .empty)::after, html[data-cursor="both"] :is(.pnl, .av, .empty)::after {
   content: ''; position: absolute; inset: calc(var(--t-border) * -1); border-radius: inherit; pointer-events: none; padding: max(1px, var(--t-border));
   background: radial-gradient(calc(var(--t-cursor-size) * .6) circle at var(--cx, -999px) var(--cy, -999px),
     color-mix(in oklab, var(--glow-col) calc(var(--t-cursor-a) * 6%), transparent), transparent 65%);
@@ -462,16 +462,7 @@ table.data th { font-weight: 400; color: var(--dim); }
 details summary { cursor: pointer; font-size: calc(var(--t-fs) * .88); color: var(--blu); }
 
 /* inspect page */
-.bucket { border: 1.5px dashed var(--line2); border-radius: var(--radius); padding: var(--t-pad); margin-bottom: var(--t-gap); }
-.bucket.secret { border-color: color-mix(in oklab, var(--amb) 50%, transparent); }
-.bucket .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.ichip { width: 92px; border-radius: var(--r-sm); padding: 6px; border: 1.5px solid var(--line2); background: var(--panel2); font-size: calc(var(--t-fs) * .76); text-align: center;
-  opacity: 0; transform: translateY(-14px); animation: drop calc(.5s / var(--t-motion)) ease forwards; }
-.ichip .nm { font-family: var(--font-mono); font-size: calc(var(--t-fs) * .72); }
-.ichip .fx { margin-top: 3px; color: var(--dim); font-size: calc(var(--t-fs) * .9); letter-spacing: 3px; min-height: 16px; }
 @keyframes drop { to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .ichip { animation: none; opacity: 1; transform: none; } }
-html[data-motion="off"] .ichip { opacity: 1; transform: none; }
 .ccard { display: flex; gap: 10px; align-items: flex-start; }
 .badge { font-family: var(--font-mono); font-size: calc(var(--t-fs) * .72); padding: 2px 8px; border-radius: calc(var(--r-sm) * .6); white-space: nowrap; }
 .badge.hit { color: var(--red); border: 1px solid color-mix(in oklab, var(--red) 50%, transparent); background: color-mix(in oklab, var(--red) 10%, transparent); }
@@ -573,11 +564,12 @@ canvas.dcz { cursor: pointer; }
 .rev-t td { padding: 6px 8px; border-top: var(--t-border) solid var(--line); text-align: left; }
 .diff-t th { text-align: left; padding: 6px 8px; font-weight: 400; } .diff-t td { vertical-align: top; } .diff-t td:first-child { width: 18%; }
 
-/* ---- Three font sizes only: the hero title, titles, and body text ---- */
+/* ---- Three font sizes only: the hero title, titles, and body text (plus one larger page title, .page-title) ---- */
 :root { --fs-body: calc(var(--t-fs) * 13 / 14.5);   /* 13px at the default text size; titles and small text unchanged */
    --fs-title: calc(var(--t-fs) * var(--t-card-size)); --fs-small: calc(var(--t-fs) * .8); }
 .wrap *:not(.hero-title):not(.hero-title *) { font-size: var(--fs-body) !important; }
 .wrap :is(.t-title, .c-title, .c-title *, .score-w, h1:not(.hero-title), h2, h3) { font-size: var(--fs-title) !important; }
+.wrap h1.page-title.page-title { font-size: calc(var(--fs-title) * 1.6) !important; line-height: 1.15; margin: 4px 0 14px; }   /* the title of the 'How this result was worked out' page */
 .c-title { font-family: var(--t-font-head); font-weight: var(--t-hw); line-height: 1.3; }
 /* Small: controls and labels ("Show me", "Explanation", labels in mono, number badges, readiness tags) */
 .wrap :is(.showme, details.more summary, .mono, .mono *, .tnum, .rd, .rd *, .m-tag, .g-lab, #dcz-lv):is(*, *, *) { font-size: var(--fs-small) !important; }
@@ -735,8 +727,7 @@ button, a, summary, .grp, .bin, .term { touch-action: manipulation; }
   .rd-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } .rd-row > div:empty { display: none; }
 
   /* worked-out page */
-  .bucket .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ichip { width: auto; overflow-wrap: anywhere; }
-  .wrap .ichip * { font-size: 12px !important; line-height: 1.35; } .wrap .page, .wrap .page * { font-size: 11px !important; line-height: 1.35; } .pages:has(.page) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .pages:has(.page) .link { display: none; }
+  .wrap .page, .wrap .page * { font-size: 11px !important; line-height: 1.35; } .pages:has(.page) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .pages:has(.page) .link { display: none; }
   .page { width: auto !important; height: auto; min-height: 78px; padding: 6px 6px 22px; } .page .seal { width: 12px; height: 12px; }
   table.data { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
   .about a, .about dd { overflow-wrap: anywhere; }
@@ -803,4 +794,78 @@ html.intro-on #w { flex: 1; display: flex; flex-direction: column; }
   .pnl.zoomcard { padding: 16px; } .pnl.zoomcard canvas.dcz { height: 200px; }
   .ictx { grid-template-columns: 1fr; gap: 12px; } .ictx.solo .pnl { padding: 20px 18px 22px; } .ictx.solo .pnl .illus { height: 110px; }
   .duo { grid-template-columns: 1fr; gap: 12px; }
+}
+
+/* ==== "How this result was worked out" page (templates/inspect.html, static/inspect.js) ====
+   Four screens shown one at a time: the plan, the risks it creates, what each check found, the final chance.
+   The track, dots and Back / Next reuse the introduction's rules above (.itrack, .idots, .ifoot). */
+html.worked-on .wrap { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: 0; }
+.worked { flex: 1; display: flex; flex-direction: column; }
+.wk-track { width: min(520px, 100%); margin: 20px auto 0; }
+.wk-stage { flex: 1; padding: 4px 0 10px; overflow-x: clip; } .wk-foot .go { white-space: nowrap; }
+html.worked-on .wk-s { display: none; } html.worked-on .wk-s.on { display: block; }   /* inspect.js puts .on on one screen */
+html.worked-on .worked:not([data-at="0"]) .wk-lead { display: none; }                  /* the opening line shows on the first screen only */
+.worked .sec-h.sub { margin: 20px 0 12px; } .worked .sec-h.sub h3 { color: var(--txt); }
+.wk-s .pnl { margin: 0 0 var(--t-gap); }
+/* A large figure with a small caption beside it (14 people, +30%, 61%) */
+.wk-big { font-family: var(--t-font-head); font-weight: 600; line-height: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 8px 0 6px; }
+.wrap .wk-big.wk-big.wk-big { font-size: 40px !important; }
+.wrap .wk-big.wk-big.wk-big small { font-size: var(--fs-small) !important; font-weight: 400; color: var(--dim); line-height: 1.3; }
+/* A bar filled to --w; it grows from zero when its screen opens */
+.wk-bar { height: 10px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 2px; position: relative; overflow: hidden; }
+.wk-bar i { display: block; height: 100%; width: var(--w); background: var(--dim); }
+.wk-bar.blu i { background: var(--blu); } .wk-bar.grn i { background: var(--grn); } .wk-bar.dimb i { background: var(--faint); }
+html.worked-on .wk-s.on .wk-bar i { animation: wk-grow .8s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes wk-grow { from { width: 0; } }
+/* Screen 1: every chip in one row */
+.wk-chips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
+.wk-chip { border: 1.5px solid var(--line2); border-radius: var(--r-sm); background: var(--panel2); padding: 10px 4px 8px; text-align: center; color: var(--dim); display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.wk-chip svg { width: 26px; height: 26px; flex: none; } .wk-chip .nm { font-family: var(--font-mono); } .wk-chip .lb { color: var(--txt); line-height: 1.3; overflow-wrap: break-word; max-width: 100%; }
+.wk-chip.hid { border-color: var(--amb); background: color-mix(in oklab, var(--amb) 10%, transparent); color: var(--amb); } .wk-chip.off { border-style: dashed; }
+.wk-chip .st { margin-top: auto; padding-top: 4px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .05em; line-height: 1.25; }
+.wrap .wk-chip.wk-chip.wk-chip * { font-size: 11.5px !important; } .wrap .wk-chip.wk-chip.wk-chip .st { font-size: 9px !important; }
+html.worked-on .wk-chip { opacity: 0; transform: translateY(6px); } html.worked-on .wk-s.on .wk-chip { animation: drop .35s ease forwards; }   /* the chips drop in one after another */
+.wk-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; color: var(--dim); } .wk-key span { display: inline-flex; align-items: center; gap: 7px; }
+.wk-key i { width: 14px; height: 14px; flex: none; border-radius: 3px; border: 1.5px solid var(--line2); background: var(--panel2); }
+.wk-key .k2, .wk-key .k3 { border-color: var(--amb); background: color-mix(in oklab, var(--amb) 10%, transparent); } .wk-key .k3 { border-style: dashed; }
+.wrap .wk-key.wk-key.wk-key span { font-size: var(--fs-small) !important; }
+/* Screen 2: one box per risk, read left to right: the risk, a picture of it, how it was worked out */
+.wk-risks { display: grid; gap: 12px; }
+.wk-risks .wk-risk { margin: 0; padding-top: 14px; padding-bottom: 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.35fr); gap: 28px; align-items: center; }
+.wk-what p { margin: 0; } .wk-risk .t-title { margin-top: 2px; }
+.wk-how { align-self: stretch; padding-left: 24px; border-left: var(--t-border) dashed var(--line); } .wk-how > .mono { color: var(--dim); } .wk-how p { margin: 4px 0 0; } .wk-how .blt { margin: 2px 0 4px; }
+.wk-prow > div { display: grid; gap: 1px; } .wk-prow { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; } .wk-prow + .wk-prow { border-top: var(--t-border) dashed var(--line); }
+.wk-prow b { font-family: var(--font-mono); font-weight: 500; color: var(--txt); min-width: 2ch; text-align: right; }
+.wk-people { display: inline-flex; flex-wrap: wrap; gap: 2px 1px; } .wk-people svg { width: 9px; height: 11px; }
+.wk-meter { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 10px; align-items: center; margin: 0 0 12px; } .wk-meter .lab { color: var(--dim); }
+.wrap .wk-meter.wk-meter.wk-meter .lab span { font-size: var(--fs-small) !important; }
+.wk-bar.need i { width: var(--need); } .wk-bar.read { overflow: visible; }
+.wk-bar.read i { width: var(--read); background: linear-gradient(90deg, var(--dim) 0 var(--cut), var(--l-off) 0); }     /* grey up to the declared need, colour for the extra */
+.wk-bar.read em { position: absolute; left: var(--need); top: -4px; bottom: -4px; border-left: 1.5px dashed var(--txt); }
+.wk-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .wk-sum .c { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 3px; border: 1px solid color-mix(in oklab, var(--l-off) 50%, transparent); color: var(--l-off); }
+.wk-sum svg { width: 14px; height: 14px; } .wk-sum .eq { color: var(--txt); } .wk-sum span { font-family: var(--font-mono); } .wrap .wk-sum.wk-sum.wk-sum span { font-size: var(--fs-small) !important; }
+.wk-reg { display: flex; flex-wrap: wrap; gap: 5px; }
+.wk-reg span { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; width: 44px; padding: 5px 2px 4px; border: 1px solid var(--line-ui); border-radius: 3px; color: var(--grn); font-family: var(--font-mono); line-height: 1.2; text-align: center; }
+.wk-reg svg { width: 18px; height: 18px; color: var(--dim); } .wk-reg .bad { border-color: var(--red); color: var(--red); } .wk-reg .bad svg { color: var(--red); } .wk-reg .ghost { border-style: dashed; color: var(--faint); } .wk-reg .ghost svg { color: var(--faint); }
+.wrap .wk-reg.wk-reg.wk-reg span { font-size: 9.5px !important; }
+/* Screen 3: one box per check */
+.wk-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: var(--t-gap); } .wk-cards .wk-card { margin: 0; }
+.wk-card .hd { display: flex; align-items: flex-start; gap: 10px; } .wk-card .hd > div { flex: 1; min-width: 0; } .wrap .wk-card.wk-card.wk-card .hd > i { font-size: 22px !important; margin-top: 1px; }
+.wk-card.hit { border-color: color-mix(in oklab, var(--red) 45%, transparent); }
+.wk-gaps p { margin: 0; } .wk-gaps p + p { margin-top: 8px; } .wk-gaps b { font-weight: 500; color: var(--amb); } .wk-s .wk-gaps, .wk-s .wk-more { padding-top: 16px; padding-bottom: 16px; } .wk-more .inside:first-child { margin-top: 0; }
+/* Screen 4: the sum */
+.wk-result { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: var(--t-border) solid var(--line); } .wk-result .wk-big { margin: 0; }
+.wrap .wk-result.wk-result.wk-result .wk-big { font-size: 52px !important; }
+.wk-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 7px 12px; padding: 11px 0; border-bottom: var(--t-border) dashed var(--line); }
+.wk-line .wk-bar { grid-column: 1 / -1; } .wk-line b { font-family: var(--font-mono); font-weight: 500; }
+.wk-line em { font-style: normal; font-family: var(--font-mono); padding: 1px 6px; border: 1px solid var(--line2); border-radius: 3px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { html.worked-on .wk-chip { opacity: 1; transform: none; animation: none !important; } html.worked-on .wk-s.on .wk-bar i { animation: none; } }
+html[data-motion="off"].worked-on .wk-chip { opacity: 1; transform: none; animation: none !important; } html[data-motion="off"].worked-on .wk-s.on .wk-bar i { animation: none; }
+@media (max-width: 760px) {
+  .wk-track { margin-top: 14px; } .worked .sec-h.sub { margin: 16px 0 10px; }
+  .wk-chips { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .wk-chip { padding: 8px 2px 6px; } .wk-chip svg { width: 20px; height: 20px; }   /* two rows of five */
+  .wrap .wk-chip.wk-chip.wk-chip * { font-size: 10px !important; } .wrap .wk-chip.wk-chip.wk-chip .st { font-size: 8px !important; }
+  .wk-cards { grid-template-columns: 1fr; gap: 12px; } .wk-key { flex-direction: column; }
+  .wk-risks .wk-risk { grid-template-columns: 1fr; gap: 14px; } .wk-how { padding: 12px 0 0; border-left: 0; border-top: var(--t-border) dashed var(--line); }   /* each risk's three parts stack */
+  .wrap .wk-result.wk-result.wk-result .wk-big { font-size: 44px !important; }
 }

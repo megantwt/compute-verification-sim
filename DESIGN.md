@@ -28,6 +28,7 @@ static/
   game.js           The game interface: state, the introduction, rendering each stage, drag and drop, results
   dczoom.js         The zoomable isometric data centre, drawn on a canvas
   illus.js, isowave.js, glow.js   Line illustrations, the front page's interactive wave, cursor glow
+  inspect.js        Steps through the four screens of the "How this result was worked out" page
   style.css, theme.json           Styling and the chosen look
 tests/test_sim.py   19 tests of the model, the rules and the API
 ```

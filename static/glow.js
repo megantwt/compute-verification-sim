@@ -20,7 +20,7 @@
     root.style.setProperty('--mx', x + 'px');
     root.style.setProperty('--my', y + 'px');
     if (mode === 'cards' || mode === 'both') {
-      document.querySelectorAll('.pnl, .av, .bucket, .empty').forEach(el => {
+      document.querySelectorAll('.pnl, .av, .empty').forEach(el => {
         const r = el.getBoundingClientRect();
         el.style.setProperty('--cx', (x - r.left) + 'px');
         el.style.setProperty('--cy', (y - r.top) + 'px');

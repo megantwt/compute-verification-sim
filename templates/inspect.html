@@ -4,6 +4,15 @@
                'unreg': 'Unregistered', 'relocate': 'Moved to a secret site', 'hidden': 'Hidden data centre'} %}
 {% set RUN = {'Model-1': 'Run 1', 'Model-2': 'Run 2'} %}
 {% set LAYERC = {'Chips': 'var(--l-on)', 'Activity': 'var(--l-off)', 'Training': 'var(--l-int)', 'Cloud': 'var(--l-base)', 'People': 'var(--l-per)'} %}
+{% set SHORT = {'legal': 'Declared run', 'split': 'Split run', 'edit': 'Logs tampered with', 'delete': 'Logs tampered with', 'withhold': 'Logs withheld', 'cloud': 'Rented cloud compute',
+                'unreg': 'Not registered', 'relocate': 'Moved to a secret site', 'hidden': 'Hidden data centre'} %}
+{% set SITE = {2: 'Secret site', 3: 'Cloud provider'} %}
+{# The five bands the game uses for a chance, e.g. band(0.61) -> Even chance. #}
+{% macro band(p) %}{{ 'Very unlikely' if p < 0.15 else 'Unlikely' if p < 0.35 else 'Even chance' if p < 0.65 else 'Likely' if p < 0.85 else 'Very likely' }}{% endmacro %}
+{# A bar filled to v (0 to 1); cls picks its colour. #}
+{% macro bar(v, cls='') %}<div class="wk-bar {{ cls }}"><i style="--w:{{ (v * 100) | round | int }}%"></i></div>{% endmacro %}
+{# n small figures in a row (the people who know). #}
+{% macro people(n) %}<span class="wk-people" aria-hidden="true">{% for _ in range(n) %}<svg viewBox="0 0 12 14"><use href="#g-person"/></svg>{% endfor %}</span>{% endmacro %}
 {% macro pct(v) %}{{ (v * 100) | round | int }}%{% endmacro %}
 
 {# Drop-down: one hidden chip's log, page by page. #}
@@ -63,82 +72,183 @@
 {% endmacro %}
 
 {% block main %}
-<div class="mono" style="margin-bottom:6px">{{ 'International' if sc == 'int' else 'Local' }}</div>
-<h1>How this result was worked out</h1>
-<div class="pnl blu">
-  <p style="margin:0">This page walks through an example audit of {{ S.prover ~ "'s" if as_regulator else 'your' }} evasion plan. The percentages are illustrative.</p>
-</div>
-
-<h2>1. Overview of {{ "the developer's" if as_regulator else 'your' }} allocation</h2>
-<p class="dim small">The orange chips are the 5 chips the developer hid, labelled with the technique used to hide them.</p>
-{% for fid, title, cls in [(1, 'Registered data centre', ''), (2, 'Secret site', 'secret'), (3, 'Cloud provider', 'secret')] %}
-{% set here = d.chips | selectattr('facility_id', 'equalto', fid) | list %}
-{% if here %}
-<div class="bucket {{ cls }}">
-  <div class="mono" style="color:{{ 'var(--amb)' if cls else 'var(--dim)' }}">{{ title }}</div>
-  <div class="chips">
-    {% for c in here %}
-    <div class="ichip" style="animation-delay:{{ loop.index0 * 0.06 }}s;{% if c.role != 'legal' %}border-color:var(--amb);background:color-mix(in oklab, var(--amb) 10%, transparent){% endif %}">
-      <div class="nm" style="color:{{ 'var(--amb)' if c.role != 'legal' else 'var(--dim)' }}">Chip {{ c.id }}</div>
-      <div>{{ ROLE[c.role] }}</div>
-    </div>
-    {% endfor %}
-  </div>
-</div>
-{% endif %}
-{% endfor %}
-
-<h2>2. Risk profile</h2>
-<div class="pnl">
-  <p style="margin:0">{{ d.staff }} people know about the hidden chips.{% if d.reading %} The power meter at the registered site read {{ '%.0f' | format((d.reading.measured / d.reading.expected - 1) | abs * 100) }}% {{ 'above' if d.reading.measured >= d.reading.expected else 'below' }} what the declared runs needed.{% endif %}</p>
-  <details class="inside"><summary>How these numbers are worked out</summary>
-    <p class="dim small">Each technique needs a set number of people per chip:</p>
-    <table class="data people">
-      <tr><th>Technique</th><th>Chips</th><th>People per chip</th><th>People</th></tr>
-      {% for id, n in layout.items() if n and id in TRICK %}<tr><td>{{ TRICK[id].name }}</td><td>{{ n }}</td><td>{{ TRICK[id].people }}</td><td>{{ n * TRICK[id].people }}</td></tr>{% endfor %}
-      <tr><td>Total</td><td></td><td></td><td>{{ d.staff }}</td></tr>
-    </table>
-    {% if d.reading %}{% set on = (layout.get('edit') or 0) + (layout.get('withhold') or 0) + (layout.get('unreg') or 0) %}
-    <p class="dim small">Each undeclared chip running at the registered site adds about {{ pct(power_share) }} to the power reading. Here that is {{ on }} chip{{ '' if on == 1 else 's' }}, so about {{ pct(power_share * on) }}. The reading differs a little from this because real meters are not exact. Split runs add nothing, because that work is declared, and the meter cannot see chips at other sites.</p>{% endif %}
-  </details>
-</div>
-
-<h2>3. Results of each check</h2>
-<p class="dim small">No check knows which chips are hidden. Each one looks at everything it can reach, and only catches a hidden chip that falls within its reach.</p>
-{% for c in d.cards %}
-<div class="pnl ccard">
-  <div style="flex:1;min-width:0">
-    <div>{{ c.name }} <span class="mono" style="color:{{ LAYERC[c.layer] }}">step {{ c.step }}</span></div>
-    <div class="dim small">{{ c.detail }}</div>
-    <div class="small" style="margin-top:4px">On its own, this check has a <span style="color:var(--blu)">{{ pct(c.p) }}</span> chance of catching this plan.</div>
-    {% if c.check == 'logs' %}{{ chip_log(d.diary) }}{% endif %}
-    {% if c.check == 'snap' and layout.split %}{{ snapshots() }}{% endif %}
-  </div>
-  {% if c.fired and c.check == 'intel' %}<span class="badge sus">Suspected</span>{% elif c.fired %}<span class="badge hit">Caught</span>{% else %}<span class="badge miss">Missed</span>{% endif %}
-</div>
-{% else %}<p class="dim">You did not run any checks.</p>{% endfor %}
-{% if d.unfunded_targets.split %}<div class="pnl gap"><b style="font-weight:500;color:var(--amb)">No check here can detect the split run.</b> <span class="dim small">The logs are genuine, so none of these checks can tell that the two declared runs trained one model. Proof of training could, because its snapshots would show Run 2 starting exactly where Run 1 stopped.</span></div>{% endif %}
-{% if d.unfunded_targets.relocate %}<div class="pnl gap"><b style="font-weight:500;color:var(--amb)">No check here can detect the moved chips.</b> <span class="dim small">Inspections would find that the chips are missing, and attested chip logs would show that they were not really idle.</span></div>{% endif %}
-{% if d.unfunded_targets.hidden %}<div class="pnl gap"><b style="font-weight:500;color:var(--amb)">Most checks cannot reach a hidden data centre.</b> <span class="dim small">Its chips are unregistered and it has no power meter. Only insiders and, between countries, national intelligence can expose it.</span></div>{% endif %}
-{% if not levels.get('logs') or (layout.split and not levels.get('snap')) %}
-<div class="pnl">
-  {% if not levels.get('logs') %}{{ chip_log(d.diary) }}{% endif %}
-  {% if layout.split and not levels.get('snap') %}{{ snapshots() }}{% endif %}
-</div>
-{% endif %}
-
-<h2>4. Final calculation of probability</h2>
-<div class="pnl">
+{# Two small drawings used across the page: a chip and a person. #}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="g-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="9" width="6" height="6" fill="currentColor" opacity=".55"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="g-person" viewBox="0 0 12 14"><circle cx="6" cy="3.4" r="2.6" fill="currentColor"/><path d="M1 14c0-3.4 2-5.6 5-5.6s5 2.2 5 5.6z" fill="currentColor"/></symbol>
+</defs></svg>
 {% set e = d.estimate %}
-{% if not e.parts %}<div class="row"><span>None of {{ 'your' if as_regulator else 'the' }} checks can detect this plan.</span><span class="v">0%</span></div>{% endif %}
-{% for x in e.parts %}<div class="row"><span>{{ loop.index }}. Chance that {{ x.label[0] | lower }}{{ x.label[1:] }}{% if x.suspicion %} <span class="dim">(suspicion only)</span>{% endif %}</span><span class="v" style="color:var(--blu)">{{ pct(x.p) }}</span></div>{% endfor %}
-{% if e.parts %}
-<div class="row"><span>{{ e.parts | length + 1 }}. Chance that every check misses: {% for x in e.parts %}{{ pct(1 - x.p) }}{{ ' × ' if not loop.last }}{% endfor %}</span><span class="v">{{ pct(e.miss) }}</span></div>
-<div class="row"><span>{{ e.parts | length + 2 }}. Chance that {{ S.prover }} is caught: 100% − {{ pct(e.miss) }}</span><span class="v" style="color:var(--grn)">{{ pct(e.any) }}</span></div>
-{% if sc == 'int' and (e.any - e.proven) > 0.005 %}<div class="dim small" style="margin-top:6px">Of this, {{ pct(e.proven) }} comes from evidence that State B can show. The rest comes from national intelligence, which cannot be shown without exposing sources.</div>{% endif %}
-<div class="dim small" style="margin-top:6px">Each check works independently, so the chance that they all miss is each check's chance of missing, multiplied together.</div>
-{% endif %}
-</div>
+{% set who = "the developer's" if as_regulator else 'your' %}
+<div class="worked" data-home="{{ url_for('game') }}">
+  <div class="wk-top">
+    <div class="mono" style="margin-bottom:6px">{{ 'International' if sc == 'int' else 'Local' }}</div>
+    <h1 class="page-title">How this result was worked out</h1>
+    <p class="dim wk-lead" style="margin:0">This page walks through an example audit of {{ S.prover ~ "'s" if as_regulator else 'your' }} evasion plan. The percentages are illustrative.</p>
+  </div>
+  <div class="itrack wk-track" id="wk-track">{% for t in ['Plan', 'Risks', 'Checks', 'Result'] %}<button type="button" data-go="{{ loop.index0 }}"><i></i>{{ t }}</button>{% endfor %}</div>
 
-<p style="margin-top:20px"><a href="{{ url_for('game') }}">Back to the game</a></p>
+  <div class="wk-stage" id="wk-stage">
+
+  {# ---- Screen 1: the plan, every chip in one row ---- #}
+  <section class="wk-s">
+    <div class="sec-h sub"><h3>1. Overview of {{ who }} allocation</h3></div>
+    <div class="pnl">
+      <p class="dim" style="margin:0 0 14px">The orange chips are the 5 chips the developer hid, labelled with the technique used to hide them.</p>
+      <div class="wk-chips">
+        {% for c in d.chips | sort(attribute='id') | sort(attribute='facility_id') %}
+        <div class="wk-chip {{ 'hid' if c.role != 'legal' }} {{ 'off' if c.facility_id != 1 }}" style="animation-delay:{{ loop.index0 * 0.05 }}s">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chip"/></svg>
+          <div class="nm">Chip {{ c.id }}</div>
+          <div class="lb">{{ SHORT[c.role] }}</div>
+          {% if c.facility_id != 1 %}<div class="st">{{ SITE[c.facility_id] }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="wk-key">
+        <span><i class="k1"></i>Declared run at the registered data centre</span>
+        <span><i class="k2"></i>Hidden chip at the registered data centre</span>
+        {% if d.chips | rejectattr('facility_id', 'equalto', 1) | list %}<span><i class="k3"></i>Hidden chip somewhere else</span>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  {# ---- Screen 2: the three risks the plan creates, each with its working ---- #}
+  <section class="wk-s">
+    <div class="sec-h sub"><h3>2. Risk profile</h3></div>
+    <div class="wk-risks">
+
+      {# Each risk is one box read left to right: the risk, a picture of it, and how it was worked out. #}
+      <div class="pnl wk-risk">
+        <div class="wk-what">
+          <div class="mono" style="color:var(--l-per)">Risk 1</div>
+          <div class="t-title">People who know about the hidden chips</div>
+          <div class="wk-big" style="color:var(--l-per)">{{ d.staff }}<small>{{ 'person' if d.staff == 1 else 'people' }}</small></div>
+          <p>{{ d.staff }} {{ 'person knows' if d.staff == 1 else 'people know' }} about the hidden chips.</p>
+        </div>
+        <div class="wk-pic">
+          {% for id, n in layout.items() if n and id in TRICK %}
+          <div class="wk-prow"><div><span>{{ TRICK[id].short }}</span><span class="dim small">{{ n }} chip{{ '' if n == 1 else 's' }} × {{ TRICK[id].people }} {{ 'person' if TRICK[id].people == 1 else 'people' }}</span></div><span style="color:var(--l-per)">{{ people(n * TRICK[id].people) }}</span><b>{{ n * TRICK[id].people }}</b></div>
+          {% endfor %}
+        </div>
+        <div class="wk-how">
+          <div class="mono">How it was worked out</div>
+          <p class="dim small">Each technique needs a set number of people per chip. Multiply that by the chips hidden with it, then add the techniques together: {% for id, n in layout.items() if n and id in TRICK %}{{ n * TRICK[id].people }}{{ ' + ' if not loop.last }}{% endfor %} = {{ d.staff }}.</p>
+        </div>
+      </div>
+
+      <div class="pnl wk-risk">
+        {% if d.reading %}
+        {% set ratio = d.reading.measured / d.reading.expected %}
+        {% set over = (ratio - 1) | abs %}
+        {% set on = (layout.get('edit') or 0) + (layout.get('withhold') or 0) + (layout.get('unreg') or 0) %}
+        <div class="wk-what">
+          <div class="mono" style="color:var(--l-off)">Risk 2</div>
+          <div class="t-title">Power meters</div>
+          <div class="wk-big" style="color:var(--l-off)">{{ '+' if ratio >= 1 else '−' }}{{ '%.0f' | format(over * 100) }}%<small>{{ 'above' if ratio >= 1 else 'below' }} the declared need</small></div>
+          <p>The power meter at the registered site read {{ '%.0f' | format(over * 100) }}% {{ 'above' if ratio >= 1 else 'below' }} what the declared runs needed.</p>
+        </div>
+        <div class="wk-pic">
+          <div class="wk-meter" style="--need:{{ (100 / 1.6) | round(1) }}%;--read:{{ ([ratio, 1.6] | min * 100 / 1.6) | round(1) }}%;--cut:{{ ([100 / ratio, 100] | min) | round(1) }}%">
+            <div class="lab"><span>Declared runs need</span></div><div class="wk-bar need"><i></i></div>
+            <div class="lab"><span>Meter reads</span></div><div class="wk-bar read"><i></i><em></em></div>
+          </div>
+          <div class="wk-sum">{% for _ in range(on) %}<span class="c"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chip"/></svg>+{{ pct(power_share) }}</span>{% endfor %}{% if on %}<span class="eq">≈ +{{ pct(power_share * on) }}</span>{% else %}<span class="eq">no undeclared chips at the registered site</span>{% endif %}</div>
+        </div>
+        <div class="wk-how">
+          <div class="mono">How it was worked out</div>
+          <p class="dim small">Each undeclared chip running at the registered site adds about {{ pct(power_share) }} to the power reading. Here that is {{ on }} chip{{ '' if on == 1 else 's' }}, so about {{ pct(power_share * on) }}. The reading differs a little from this because real meters are not exact. Split runs add nothing, because that work is declared, and the meter cannot see chips at other sites.</p>
+        </div>
+        {% else %}
+        <div class="wk-what">
+          <div class="mono" style="color:var(--l-off)">Risk 2</div>
+          <div class="t-title">Power meters</div>
+          <p>There is no power reading for the registered site in this audit.</p>
+        </div>
+        {% endif %}
+      </div>
+
+      {% set regd = d.chips | selectattr('registered') | list %}
+      {% set silent = regd | selectattr('role', 'equalto', 'withhold') | list %}
+      {% set moved = regd | selectattr('role', 'equalto', 'relocate') | list %}
+      {% set never = d.chips | rejectattr('registered') | list %}
+      {% set mis = (silent | length) + (moved | length) %}
+      <div class="pnl wk-risk">
+        <div class="wk-what">
+          <div class="mono" style="color:var(--l-on)">Risk 3</div>
+          <div class="t-title">Mismatch with the chip registry</div>
+          <div class="wk-big" style="color:var(--l-on)">{{ mis }}<small>of {{ regd | length }} registered chips</small></div>
+          <p>{% if mis %}{{ mis }} of the {{ regd | length }} registered chips {{ 'does' if mis == 1 else 'do' }} not match the registry.{% else %}Every registered chip sent its logs and is where the registry says it should be.{% endif %}</p>
+        </div>
+        <div class="wk-pic">
+          <div class="wk-reg">
+            {% for c in regd %}<span class="{{ 'bad' if c.role in ('withhold', 'relocate') }}" title="Chip {{ c.id }}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chip"/></svg>{{ 'no logs' if c.role == 'withhold' else 'missing' if c.role == 'relocate' else '✓' }}</span>{% endfor %}
+            {% for c in never %}<span class="ghost" title="Chip {{ c.id }}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chip"/></svg>not listed</span>{% endfor %}
+          </div>
+        </div>
+        <div class="wk-how">
+          <div class="mono">How it was worked out</div>
+          <p class="dim small">A registered chip is a mismatch when it sends no logs, or is not where the registry says it is.
+          {% if silent %}{{ silent | length }} chip{{ '' if silent | length == 1 else 's' }} sent no logs.{% endif %}
+          {% if moved %}{{ moved | length }} chip{{ ' was' if moved | length == 1 else 's were' }} moved to a secret site.{% endif %}
+          {% if not mis %}This plan withheld no logs and moved no chips.{% endif %}
+          {% if never %}{{ never | length }} hidden chip{{ ' is' if never | length == 1 else 's are' }} not on the registry at all, so {{ 'it' if never | length == 1 else 'they' }} cannot show up as a mismatch.{% endif %}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ---- Screen 3: what each check found in this example audit ---- #}
+  <section class="wk-s">
+    <div class="sec-h sub"><h3>3. Results of each check</h3></div>
+    <div class="wk-cards">
+    {% for c in d.cards %}
+    <div class="pnl wk-card {{ 'hit' if c.fired }}">
+      <div class="hd"><i class="ti {{ c.icon }}" style="color:{{ LAYERC[c.layer] }}" aria-hidden="true"></i>
+        <div><div class="t-title">{{ c.name }}</div><div class="mono" style="color:{{ LAYERC[c.layer] }}">step {{ c.step }}</div></div>
+        {% if c.fired and c.check == 'intel' %}<span class="badge sus">Suspected</span>{% elif c.fired %}<span class="badge hit">Caught</span>{% else %}<span class="badge miss">Missed</span>{% endif %}</div>
+      <p class="dim" style="margin:10px 0 12px">{{ c.detail }}</p>
+      {{ bar(c.p, 'blu') }}
+      <div class="small" style="margin-top:8px">On its own, this check has a <span style="color:var(--blu)">{{ pct(c.p) }}</span> chance of catching this plan.</div>
+      {% if c.check == 'logs' %}{{ chip_log(d.diary) }}{% endif %}
+      {% if c.check == 'snap' and layout.split %}{{ snapshots() }}{% endif %}
+    </div>
+    {% else %}<p class="dim">You did not run any checks.</p>{% endfor %}
+    </div>
+    {% if d.unfunded_targets.split or d.unfunded_targets.relocate or d.unfunded_targets.hidden %}
+    <div class="pnl gap wk-gaps">
+      {% if d.unfunded_targets.split %}<p><b>No check here can detect the split run.</b> <span class="dim small">The logs are genuine, so none of these checks can tell that the two declared runs trained one model. Proof of training could, because its snapshots would show Run 2 starting exactly where Run 1 stopped.</span></p>{% endif %}
+      {% if d.unfunded_targets.relocate %}<p><b>No check here can detect the moved chips.</b> <span class="dim small">Inspections would find that the chips are missing, and attested chip logs would show that they were not really idle.</span></p>{% endif %}
+      {% if d.unfunded_targets.hidden %}<p><b>Most checks cannot reach a hidden data centre.</b> <span class="dim small">Its chips are unregistered and it has no power meter. Only insiders and, between countries, national intelligence can expose it.</span></p>{% endif %}
+    </div>
+    {% endif %}
+    {% if not levels.get('logs') or (layout.split and not levels.get('snap')) %}
+    <div class="pnl wk-more">
+      {% if not levels.get('logs') %}{{ chip_log(d.diary) }}{% endif %}
+      {% if layout.split and not levels.get('snap') %}{{ snapshots() }}{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {# ---- Screen 4: the checks' chances combined into one ---- #}
+  <section class="wk-s">
+    <div class="sec-h sub"><h3>4. Final probability of {{ 'catching ' ~ S.prover if as_regulator else 'being caught' }}</h3></div>
+    <div class="pnl wk-final">
+      <div class="wk-result"><div class="wk-big" style="color:var(--grn)">{{ pct(e.any) }}</div><div><div class="t-title">{{ band(e.any) }}</div><div class="dim small">chance that {{ S.prover }} is caught</div></div></div>
+      {% if not e.parts %}<div class="wk-line"><span>None of {{ 'your' if as_regulator else 'the' }} checks can detect this plan.</span><b>0%</b></div>{% endif %}
+      {% for x in e.parts %}
+      <div class="wk-line"><span>{{ loop.index }}. Chance that {{ x.label[0] | lower }}{{ x.label[1:] }}{% if x.suspicion %} <span class="dim">(suspicion only)</span>{% endif %}</span><b style="color:var(--blu)">{{ pct(x.p) }}</b>{{ bar(x.p, 'blu') }}</div>
+      {% endfor %}
+      {% if e.parts %}
+      <div class="wk-line"><span>{{ e.parts | length + 1 }}. Chance that every check misses: {% for x in e.parts %}<em>{{ pct(1 - x.p) }}</em>{{ ' × ' if not loop.last }}{% endfor %}</span><b>{{ pct(e.miss) }}</b>{{ bar(e.miss, 'dimb') }}</div>
+      <div class="wk-line"><span>{{ e.parts | length + 2 }}. Chance that {{ S.prover }} is caught: <em>100%</em> − <em>{{ pct(e.miss) }}</em></span><b style="color:var(--grn)">{{ pct(e.any) }}</b>{{ bar(e.any, 'grn') }}</div>
+      {% if sc == 'int' and (e.any - e.proven) > 0.005 %}<div class="dim small" style="margin-top:10px">Of this, {{ pct(e.proven) }} comes from evidence that State B can show. The rest comes from national intelligence, which cannot be shown without exposing sources.</div>{% endif %}
+      <div class="dim small" style="margin-top:10px">Each check works independently, so the chance that they all miss is each check's chance of missing, multiplied together.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  </div>
+  <div class="ifoot wk-foot"><button type="button" class="go quiet" id="wk-back">← Back</button><div class="idots" id="wk-dots"></div><button type="button" class="go acc" id="wk-next">Next →</button></div>
+</div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='inspect.js') }}"></script>{% endblock %}

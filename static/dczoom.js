@@ -687,12 +687,12 @@ function mountDCZoom(root, opts = {}) {
     if (id === 'hidden') status('All chips are registered and run in a registered facility.',
       'A whole data centre is built here and filled with chips that were never registered. The regulator is unaware of both the chips and the facility.');
     if (id === 'cloud') status('All chips are registered and run in a registered facility.',
-      'The developer rents chips through unrelated shell companies. The training runs on rented chips which cannot be linked to the developer\'s own chips.');
+      'The developer rents chips through unrelated shell companies.');
     if (id === 'unreg') {                              // a registry list (not a tag on every chip, which overlap)
       card(W - 284, 14, 270, [['Registry (example IDs)', C.hud],
         ...GPU.map((g, n) => { const off = n === HI && after; return [`chip ${String(n + 1).padEnd(2)}`, n === HI ? C.hide : C.txt, off ? 'not registered' : 'ID ' + String(310 + n).padStart(4, '0'), n === HI ? C.hide : C.txt]; })], C.hud, 110);
       const [x, y] = chipXY(GPU[HI]); tag(x, y - 8, after ? 'no ID' : `chip ${HI + 1}`, C.hide, after);
-      status('Every chip has an ID on the registry, which is the regulator\'s list of chips. The list shows example IDs.',
+      status('Every chip has an ID on the registry, which is the regulator\'s list of chips.',
         'If the developer never registers chip 7, it will have no ID, and the regulator will not know it exists or account for workloads running on it.');
     }
   }

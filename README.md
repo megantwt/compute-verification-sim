@@ -75,7 +75,7 @@ Once you are playing, the tabs at the top move between stages; **00 Briefing** r
 - **Techniques**: the same data centre shows each of the six techniques for getting around the rule. Click a number, then switch between **Without** and **With** to see what the technique changes.
 - **Allocate your chips**: drag your 5 chips onto the techniques, or press **+** and **−**. A red warning appears if relying too heavily on one technique makes it easier to catch.
 - Press **Face the inspection**. The result shows your chance of being caught on a gauge, the ways the evasion could be caught (most likely first) and what each exposes, and an explanation of why the chance is what it is.
-- **See how this was worked out** opens one example audit in full: the chips, the risk profile (how many people know, and the power reading), what each check found, and how the final chance is calculated.
+- **See how this was worked out** opens one example audit as four screens you step through with Next: the chips in the plan, the three risks the plan creates (people who know, the power reading and mismatches with the chip registry) with how each was worked out, what each check found, and how the final chance is calculated.
 
 ### 3. Regulator – local
 - A short pre-briefing explains your **budget** (12 coins) and **R&D risk**: checks that are not available today need development coins first, and fail 1 time in 3.
