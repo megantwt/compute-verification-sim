@@ -1039,15 +1039,24 @@ function introGo(k) {
  * @param {number} dir  1 when moving forward, -1 when moving back, 0 for no movement
  * @returns {HTMLElement}  the new screen's wrapper
  * Uses: the Web Animations API (element.animate); no movement when the visitor asked for reduced motion.
+ *
+ * Pseudocode:
+ *   old = the screen now showing (the stage's last child); remove any earlier screen that is still sliding out
+ *   next = a new wrapper holding html
+ *   if no movement is wanted, or there is no old screen: replace the stage's content with next; return
+ *   take old out of the page flow, add next, slide old out and next in, then remove old
  */
 function introSwap(html, dir) {
-  const stage = $('stage'), old = stage.firstElementChild, next = document.createElement('div');
+  const stage = $('stage'), kids = [...stage.children], old = kids.pop(), next = document.createElement('div');
+  kids.forEach(k => k.remove());      // a screen still sliding out from an earlier tap goes at once, so two quick taps never leave two screens showing
   next.className = 'iscreen'; next.innerHTML = html;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
   if (still || !old || !dir) { stage.replaceChildren(next); return next; }
   old.style.cssText = `position:absolute;left:0;right:0;top:${old.offsetTop}px;pointer-events:none`;
   stage.appendChild(next);
-  old.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: `translateX(${-48 * dir}px)`}], {duration: 240, easing: 'ease-in', fill: 'forwards'}).finished.then(() => old.remove());
+  const gone = () => old.remove();
+  old.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: `translateX(${-48 * dir}px)`}], {duration: 240, easing: 'ease-in', fill: 'forwards'}).finished.then(gone, gone);
+  setTimeout(gone, 400);              // in case the browser never reports the animation as finished
   next.animate([{opacity: 0, transform: `translateX(${48 * dir}px)`}, {opacity: 1, transform: 'none'}], {duration: 420, delay: 120, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards'});
   return next;
 }
@@ -1069,6 +1078,7 @@ function introSwap(html, dir) {
  */
 function introShow(was) {
   const n = st.intro, stage = $('stage'), I = window.ILL; if (!stage) return;
+  const inScreen = sel => stage.lastElementChild && stage.lastElementChild.querySelector(sel);   // look only in the current screen: one that is sliding out may still be in the page
   const cur = INTRO_PARTS.findIndex(([, a, b]) => n >= a && n <= b), [, first, last] = INTRO_PARTS[cur], dir = was === undefined ? 0 : n > was ? 1 : -1;
   $('itrack').innerHTML = INTRO_PARTS.map(([t, a, b], i) => `<button onclick="introGo(${a})" class="${n > b ? 'done' : i === cur ? 'on' : ''}" ${i === cur ? 'aria-current="step"' : ''} style="--f:${n > b ? 1 : i === cur ? (n - a) / (b - a + 1) : 0}"><i></i>${t}</button>`).join('');
   $('idots').innerHTML = Array.from({length: last - first + 1}, (_, i) => `<i class="${i === n - first ? 'on' : ''}"></i>`).join('');
@@ -1080,15 +1090,16 @@ function introShow(was) {
     if (!introZoom) {
       introSwap(`<div class="pnl zoomcard"><div class="t-title">What is a data centre</div><div class="dim small" style="margin:2px 0 10px">An introduction to compute, chips and workloads.</div>
         <div id="dcz" data-mode="brief"><canvas class="dcz" role="img" aria-label="Drawing of a data centre"></canvas><div class="cap"><div class="sec-h sub"><h3 id="zt"></h3></div><div class="dim small" id="zd"></div></div><div id="dcz-panel"></div></div></div>`, dir);
-      introZoom = window.mountDCZoom($('dcz'), {network: true, onPanel: zoomPanel, notes: {}, onStop() {}, start: n - 1});
+      introZoom = window.mountDCZoom(inScreen('#dcz'), {network: true, onPanel: zoomPanel, notes: {}, onStop() {}, start: n - 1});
     } else if (was !== n) introZoom.go(n - 1);
-    $('zt').textContent = 'Layer ' + ZOOM_TEXT[n - 1][0]; $('zd').innerHTML = ZOOM_TEXT[n - 1][2];
+    inScreen('#zt').textContent = 'Layer ' + ZOOM_TEXT[n - 1][0]; inScreen('#zd').innerHTML = ZOOM_TEXT[n - 1][2];
   } else if (n <= 8) {
-    const cardHtml = ([ill, t, d]) => `<div class="pnl">${I[ill]()}<div class="t-title">${t}</div><div class="dim small">${d}</div></div>`;
+    // each card: its title on top as a heading (like The Scenario), then the drawing and the text
+    const cardHtml = ([ill, t, d]) => `<div class="ccol">${head(t)}<div class="pnl">${I[ill]()}<div class="dim small">${d}</div></div></div>`;
     if (PHONE.matches) introSwap(`<div class="ictx solo">${cardHtml(INTRO_CONTEXT[n - 6])}</div>`, dir);   // a phone shows one card per screen, so the progress line stays in view
     else {
-      if (!$('ictx')) introSwap(`<div class="ictx" id="ictx">${INTRO_CONTEXT.map(cardHtml).join('')}</div>`, dir);
-      [...$('ictx').children].forEach((c, i) => c.classList.toggle('on', i === n - 6));
+      if (!inScreen('#ictx')) introSwap(`<div class="ictx" id="ictx">${INTRO_CONTEXT.map(cardHtml).join('')}</div>`, dir);
+      [...inScreen('#ictx').children].forEach((c, i) => c.classList.toggle('on', i === n - 6));
     }
   } else if (n === 9) introSwap(`${head('The Scenario')}
     <p style="margin:0 0 16px">In this simulation, imagine that the law requires models trained on more than 5 chips (illustrative of a compute threshold) to comply with additional notification and disclosure obligations.</p>

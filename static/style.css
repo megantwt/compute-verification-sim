@@ -778,12 +778,13 @@ html.intro-on #w { flex: 1; display: flex; flex-direction: column; }
 .intro .sec-h.sub { margin: 0 0 14px; } .intro .sec-h.sub h3 { color: var(--txt); } .intro .cap .sec-h.sub { margin: 14px 0 6px; }
 /* Basics: the data centre picture */
 .pnl.zoomcard { padding: 22px 28px; } .pnl.zoomcard canvas.dcz { height: clamp(200px, 34vh, 420px); cursor: default; }
-/* Context: three cards; the current one is outlined and in colour, the others are dimmed and grey */
-.ictx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+/* Context: three columns, each a heading over a card; the current one is outlined and in colour, the others are dimmed and grey */
+.ictx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } .ccol { display: flex; flex-direction: column; min-width: 0; } .ccol .pnl { flex: 1; }
+.intro .ccol .sec-h.sub { margin-bottom: 10px; } .ccol .sec-h h3 { transition: color .35s; } .ictx:not(.solo) .ccol:not(.on) .sec-h h3 { color: var(--faint); }
 .ictx .pnl { margin: 0; padding: 20px 22px 22px; transition: opacity .35s, border-color .35s, box-shadow .35s; border: 1px solid transparent; }
 .ictx .illus { height: 88px; margin-bottom: 10px; transition: filter .35s; } .wrap .ictx .illus svg text:not(#_):not(#_) { font-size: 10px !important; }
-.ictx .pnl:not(.on) { opacity: .42; } .ictx .pnl:not(.on) .illus { filter: grayscale(1); }
-.ictx .pnl.on { border-color: var(--acc); box-shadow: 0 0 0 1px color-mix(in oklab, var(--acc) 30%, transparent), 0 0 28px color-mix(in oklab, var(--acc-deep) 70%, transparent); }
+.ictx:not(.solo) .ccol:not(.on) .pnl { opacity: .42; } .ictx:not(.solo) .ccol:not(.on) .illus { filter: grayscale(1); }
+.ictx:not(.solo) .ccol.on .pnl { border-color: var(--acc); box-shadow: 0 0 0 1px color-mix(in oklab, var(--acc) 30%, transparent), 0 0 28px color-mix(in oklab, var(--acc-deep) 70%, transparent); }
 /* Game: two cards side by side (scenario, actors) and the four stage cards */
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; } .duo .pnl { margin: 0; } .duo p { margin: 8px 0 0; }
 .wrap .duo .illus svg text:not(#_):not(#_) { font-size: 10px !important; }
@@ -793,12 +794,12 @@ html.intro-on #w { flex: 1; display: flex; flex-direction: column; }
 .scene .illus .fill-ok { fill: color-mix(in oklab, var(--grn) 18%, transparent); } .scene .illus .fill-hit { fill: color-mix(in oklab, var(--red) 18%, transparent); }
 .scene .illus .ok-t { fill: var(--grn); } .scene .illus .hit-t { fill: var(--red); }
 .steps.four { gap: 12px; align-items: stretch; } .steps.four .step { cursor: default; padding: 18px 16px; }
-@media (prefers-reduced-motion: reduce) { .ictx .pnl, .ictx .illus, .itrack i, .itrack button::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ictx .pnl, .ictx .illus, .ccol .sec-h h3, .itrack i, .itrack button::after { transition: none; } }
 @media (max-width: 760px) {
   .front { grid-template-columns: 1fr; padding-bottom: 24px; } .front .hero-vis.hero-vis { grid-column: 1; grid-row: 2; height: 250px; margin: 4px -8px; }
   .front .hook { margin: 8px 0 18px; } .front .skip { margin: 6px 0 0; min-height: 44px; }
   #stage { justify-content: flex-start; } .ifoot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); } .ifoot .go { min-width: 118px; }
   .pnl.zoomcard { padding: 16px; } .pnl.zoomcard canvas.dcz { height: 200px; }
-  .ictx { grid-template-columns: 1fr; gap: 12px; } .ictx.solo .pnl { opacity: 1; padding: 20px 18px 22px; } .ictx.solo .pnl .illus { filter: none; height: 110px; }
+  .ictx { grid-template-columns: 1fr; gap: 12px; } .ictx.solo .pnl { padding: 20px 18px 22px; } .ictx.solo .pnl .illus { height: 110px; }
   .duo { grid-template-columns: 1fr; gap: 12px; }
 }
