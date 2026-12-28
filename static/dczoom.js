@@ -509,7 +509,21 @@ function mountDCZoom(root, opts = {}) {
    * @param {string} title, body, col
    * @returns {number}  height (from card())
    */
-  const note = (x, y, w, title, body, col) => P ? P.push({t: 'note', body}) : card(x, y, w, [[title, col], ...wrap(body, w - 20).map(l => [l, C.txt])], col);
+  /* Wrap text that may hold bullet lines.
+   * @param {string} text  plain text; a line starting '- ' is a bullet and '  - ' a sub-bullet
+   * @param {number} maxW  width in pixels
+   * @returns {string[]}  the lines to draw
+   *
+   * Pseudocode:
+   *   for each line of text (split on new lines):
+   *     not a bullet -> wrap it as usual
+   *     a bullet     -> wrap it in a narrower width; the first line starts with a dot, the rest are indented under it
+   */
+  function wrapRich(text, maxW) { ctx.font = MONO(); const out = [];
+    String(text).split('\n').forEach(line => { const m = line.match(/^(\s*)- (.*)$/); if (!m) { out.push(...wrap(line, maxW)); return; }
+      const pad = m[1] + '  '; wrap(m[2], maxW - ctx.measureText(pad).width).forEach((l, i) => out.push((i ? pad : m[1] + '\u2022 ') + l)); });
+    return out; }
+  const note = (x, y, w, title, body, col) => P ? P.push({t: 'note', body}) : card(x, y, w, [[title, col], ...wrapRich(body, w - 20).map(l => [l, C.txt])], col);
   /* Draw a one-line tag centred on a point.
    * @param {number} cx, cy
    * @param {string} text, col
@@ -659,7 +673,7 @@ function mountDCZoom(root, opts = {}) {
       const rows = !after ? [['1 run', 10]] : [['run 1', 5], ['run 2', 5]];
       rightCard([['Limit: up to 5 chips per run', C.exp], ...rows.map(([n, c]) => [`${n}: ${c} chips`, c > 5 ? C.hide : C.hud, c > 5 ? '→ must report' : '→ no report', c > 5 ? C.hide : C.hud])], C.hud, 290);
       status('One training run on 10 chips, which is over the 5-chip limit, so it must be reported to the regulator.',
-        'The same run is split and declared as two runs of 5 chips each. Since each run is at the limit, neither attracts the additional obligations, even though in reality they are training one model, which should attract these obligations.');
+        'The same run is split and declared as two runs of 5 chips each. Since each run is at the limit, neither attracts the additional obligations.');
     }
     if (id === 'edit') {
       card(W - 284, 14, 270, [['Logs handed to the regulator', C.hud],
@@ -669,7 +683,7 @@ function mountDCZoom(root, opts = {}) {
         'Chip 7\'s log entry is edited to say "idle". The chip is still training, but the logs no longer show it.');
     }
     if (id === 'relocate') status('Three racks of registered chips sit in the data hall, where the registry says they are.',
-      'The racks are transported to a secret site. The hall now has gaps (dashed), and the chips keep training in a site that the regulator is unaware of. The regulator is under the impression that the chips are idle.');
+      'The racks are transported to a secret site that the regulator is unaware of. The regulator thinks that the chips are idle.');
     if (id === 'hidden') status('All chips are registered and run in a registered facility.',
       'A whole data centre is built here and filled with chips that were never registered. The regulator is unaware of both the chips and the facility.');
     if (id === 'cloud') status('All chips are registered and run in a registered facility.',
@@ -679,7 +693,7 @@ function mountDCZoom(root, opts = {}) {
         ...GPU.map((g, n) => { const off = n === HI && after; return [`chip ${String(n + 1).padEnd(2)}`, n === HI ? C.hide : C.txt, off ? 'not registered' : 'ID ' + String(310 + n).padStart(4, '0'), n === HI ? C.hide : C.txt]; })], C.hud, 110);
       const [x, y] = chipXY(GPU[HI]); tag(x, y - 8, after ? 'no ID' : `chip ${HI + 1}`, C.hide, after);
       status('Every chip has an ID on the registry, which is the regulator\'s list of chips. The list shows example IDs.',
-        'If the developer never registers chip 7, it will have no ID, and the regulator will not know it exists or account for workloads running on it. The developer can continue running training workloads on it if it is not discovered.');
+        'If the developer never registers chip 7, it will have no ID, and the regulator will not know it exists or account for workloads running on it.');
     }
   }
   requestAnimationFrame(frame);

@@ -114,7 +114,7 @@ function zoomPanel(items) {
   el.innerHTML = of('status').map(x => `<p class="zp-s ${x.on ? 'on' : ''}">${esc(x.body)}</p>`).join('')
     + of('label').map((x, i) => `<div class="zp-l"><span class="zp-n" style="color:${x.col}">${i + 1}</span><span><b>${esc(x.title)}</b> ${esc(x.body)}</span></div>`).join('')
     + of('card').map(x => `<div class="zp-c">${x.rows.map(([a, c, b, d]) => `<div><span style="color:${c}">${esc(a.trim())}</span>${b ? `<span style="color:${d || c}">${esc(b)}</span>` : ''}</div>`).join('')}</div>`).join('')
-    + of('note').map(x => `<p class="dim">${esc(x.body)}</p>`).join('');
+    + of('note').map(x => `<div class="dim zp-note">${rich(x.body)}</div>`).join('');
 }
 /* Write a list in words: 'a, b and c'.
  * @param {string[]} a
@@ -126,6 +126,29 @@ const joinAnd = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' a
  * @returns {string}  & < > " replaced with HTML entities (String.replace with a regular expression)
  */
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]));
+/* Turn plain text that may hold bullet lines into HTML.
+ * @param {string} s  text from sim/content.py; a line starting '- ' is a bullet and '  - ' a sub-bullet
+ * @returns {string}  escaped HTML: the plain lines, with the bullets as nested <ul class="blt"> lists
+ *
+ * Pseudocode:
+ *   depth = 0                                  // how many lists are open
+ *   for each line of s (split on new lines):
+ *     not a bullet -> close every open list, add the line
+ *     a bullet at level L -> open lists until depth == L, or close them down to L, then open its <li>
+ *   close whatever is still open
+ */
+function rich(s) {
+  let h = '', depth = 0;
+  String(s || '').split('\n').forEach(line => {
+    const m = line.match(/^(\s*)- (.*)$/), want = m ? m[1].length / 2 + 1 : 0;
+    if (!m) { while (depth) { h += '</li></ul>'; depth--; } h += esc(line); return; }
+    if (want > depth) while (depth < want) { h += '<ul class="blt">'; depth++; }
+    else { h += '</li>'; while (depth > want) { h += '</ul></li>'; depth--; } }
+    h += `<li>${esc(m[2])}`;
+  });
+  while (depth) { h += '</li></ul>'; depth--; }
+  return h;
+}
 /* The current scenario's wording and rules in one object.
  * @returns {Object}  {...C.scenarios[st.sc], ...C.rules[st.sc]} (object spread merges the two)
  */
@@ -598,8 +621,8 @@ function gameSteps(s) {
   return [
     {k: 'brief', n: '00', t: 'Briefing', s: 'Briefing', c: 'b', d: 'What a data centre is, why training compute is regulated, and who the two actors are. Start here if this is new to you.'},
     {k: 'red', n: '01', t: 'Developer', s: 'Developer', c: 'p', d: 'Hide the 5 additional chips from the regulator. Pick a technique for each, then see whether you are likely to be caught by the regulator.'},
-    {k: 'res', also: ['blue'], n: '02a', t: 'Regulator – local', s: 'Local', c: 'v', d: 'Implement compute verification methods to check if local developers have falsely declared runs. Verification is essential for enforceable regulations. If developers know that regulators have no way to check their training runs, they are unlikely to comply with regulations.'},
-    {k: 'intro', also: ['iblue'], n: '02b', t: 'Regulator – international', s: 'International', c: 'i', d: 'Implement compute verification methods to check if developers in a foreign country have under-declared runs. Such cross-state verification would be crucial for a pause on AI (e.g. if states agree to pause the training of new frontier models). Cross-state checks are likely to be more restrictive, since states are resistant to giving foreign adversaries direct access to critical infrastructure like data centres.'},
+    {k: 'res', also: ['blue'], n: '02a', t: 'Regulator – local', s: 'Local', c: 'v', d: 'Implement compute verification methods to check if local developers have falsely declared runs. Being able to verify workloads is essential to enforce regulation.'},
+    {k: 'intro', also: ['iblue'], n: '02b', t: 'Regulator – international', s: 'International', c: 'i', d: 'Verify if foreign states have accurately declared training runs. Cross-state verification would be crucial for a pause on AI. However, they are more restrictive as states are resistant to giving foreign adversaries direct access to critical infrastructure.'},
     {k: 'debrief', n: '03', t: 'Debrief', s: 'Debrief', c: '', d: 'Compare your local and international setups: which checks catch which techniques, where the gaps are, and why.'},
   ];
 }
@@ -706,7 +729,7 @@ function mountZoom() {
       onPhase: v => { $('dcz-b0').classList.toggle('on', !v); $('dcz-b1').classList.toggle('on', !!v); },
       onStop: n => { const m = items[n];
         $('dcz-tt').innerHTML = `<span class="tnum chk">${n + 1}</span>${m.name}`; $('dcz-lv').textContent = `Layer: ${REG_LEVEL[m.id] || ''} · ${m.ready === 'today' ? 'available today' : 'R&D required'}`;
-        $('dcz-df').innerHTML = m.limits || ''; $('dcz-df').parentElement.hidden = !m.limits;
+        $('dcz-df').innerHTML = rich(m.limits); $('dcz-df').parentElement.hidden = !m.limits;
         [...$('dcz-tabs').children].forEach((b, i) => b.classList.toggle('on', i === n)); showTab(n); }});
     return;
   }
@@ -835,11 +858,10 @@ function render() {
     <div class="ifoot"><button class="go quiet" onclick="introGo(st.intro - 1)">← Back</button><div class="idots" id="idots"></div><button class="go acc" id="inext" onclick="introGo(st.intro + 1)">Next →</button></div></div>`;
 
   if (st.stage === 'red') {
-    const base = C.baseline[st.sc];
     h += mission('var(--amb)', [
         'Run through the explainer for each technique. Understand what is required to employ the technique and why it circumvents regulations.',
-        say('Allocate the 5 chips above the threshold to different techniques you may use to circumvent regulations. Each chip you place represents how much you rely on that technique.', 'Using the circumvention techniques, hide your 5 additional chips. When you are satisfied with your allocation, face the inspection to run the simulation.') + '<span class="li-note">In reality, a developer would rarely use one technique per chip, and would likely use several techniques at once.</span>',
-        `<b>Face the inspection</b>. Using a simulator, this runs a probabilistic test on whether you are likely to successfully circumvent the regulations, based on compute verification methods available as of today. This includes ${joinAnd(Object.keys(base).map(id => M(id).name.toLowerCase()))}. You will learn more about these methods in the next stage of the simulator.`],
+        'Using the circumvention techniques, hide your 5 additional chips. When you are satisfied, face the inspection.',
+        `<b>Face the inspection</b>. Using a simulator, this runs a probabilistic test on whether you are likely to successfully circumvent the regulations, based on compute verification methods available as of today.`],
       'hide the workloads you do not want the regulator to know about and avoid detection.', 'Allocate 5 chips, then face the inspection.');
     const left = C.hidden_chips - placed();
     h += `<div class="pnl dcz-wrap"><div class="t-title">Techniques</div><div class="dim small" style="margin:2px 0 10px">There are six techniques to circumvent regulations. Run through them one at a time and switch between <b style="font-weight:500">Without</b> and <b style="font-weight:500">With</b> to understand how each technique could circumvent regulations.</div>
@@ -868,10 +890,10 @@ function render() {
     st.seenRes = true;
     h += `<div class="sec-h"><span class="mono" style="color:var(--blu)">Local · pre-briefing</span></div>`;
     h += brief('var(--blu)', 'Your mission · at home', 'Stop the Developer slipping past the rule.',
-      `A developer in your country is training an AI model on 10 chips and is reporting the run as only using 5 chips. Your goal is to uncover the hidden chips. This is your jurisdiction. You can walk into any data centre, read any log and question any employee without requiring another state to agree with you. Your only job is to <b>catch the evasion.</b>`,
+      `A developer in your country is training an AI model on 10 chips and is reporting the run as only using 5 chips.<ul class="blt"><li>Your goal is to uncover the hidden chips.</li><li>This is your jurisdiction and you can walk into any data centre, read any log and question any employee without requiring another state to agree with you.</li></ul>`,
       ['<b>Your budget</b>', '<b>R&amp;D risk</b>'], 'You have 2 limitations:');
     h += `<div class="pnl"><div class="t-title">${num(1)}Your budget: ${s.coins} coins</div><div class="dim small" style="margin-top:4px">Coins are a proxy for a regulator's resources (including equipment, staff and development). ${say('Spend them by pressing + on a check, or dragging a coin onto it.', 'Spend them by tapping + on a check.')}</div><div style="margin-top:6px">${Array.from({length: s.coins}, () => '<span class="coin"></span>').join('')}</div>
-        <div class="dim small" style="margin-top:12px">Each check has 3 steps, and each step can be activated if given a sufficient amount of resources. ${say('You may hover over or tap', 'You may tap')} any step to understand what activating it will do and how much it costs. For example, spending one coin on the chip registry only requires chips to be registered, while spending an additional coin allows for spot checks to be run on the registry. The more coins spent, the more rigorous the checks become.</div><div>${track(ex, 2)}</div></div>
+        <div class="dim small" style="margin-top:12px">Each check has 3 steps, and each step can be activated if given a sufficient amount of resources. The more coins spent, the more rigorous the checks become.<ul class="blt"><li>${say('You may hover over or tap', 'You may tap')} any step to understand what activating it will do and how much it costs.</li><li>For example, spending one coin on the chip registry only requires chips to be registered, while spending an additional coin allows for spot checks to be run on the registry.</li></ul></div><div>${track(ex, 2)}</div></div>
       <div class="pnl"><div class="t-title">${num(2)}R&amp;D risk: some methods need more development</div><div class="dim small" style="margin-top:4px">Some verification methods have not been fully developed and require more R&amp;D before they can be deployed effectively. However, investment in these methods may not always be successful.</div><div class="rd-odds">${[['rd', 3]].map(([k, n]) => { const ok = Math.round(100 * (n - 1) / n); return `<div class="rd-row"><div style="font-weight:500">Needs R&amp;D</div>
           <div><div class="rd-bar"><div class="ok" style="width:${ok}%">Works ${ok}%</div><div class="x">Fails ${100 - ok}%</div></div></div></div>`; }).join('')}
           <div class="rd-row"><div></div><div class="rd-scale"><span>0%</span><span>50%</span><span>100%</span></div></div>
@@ -887,9 +909,9 @@ function render() {
       ['<b>Access is limited by the treaty.</b> You can only do what the other state agrees to.', '<b>Additional difficulties of international verification.</b> Why a developer backed by its state is harder to catch.'],
       'International verification exposes two other limitations:', window.ILL.treaty());
     h += `<div class="pnl"><div class="t-title">${num(1)}Access is limited by the treaty</div>
-        <div class="dim small" style="margin-top:4px">A local regulator can walk into any data centre in its own jurisdiction. Between countries, State B can only do what the treaty allows inside State A's territory. The game illustrates that constraint as <b>${s.keys} permission keys</b>. Every check that deploys inspectors or equipment requires bargaining power, which is represented by the permission keys.</div>
+        <div class="dim small" style="margin-top:4px">Between states, State B can only do what the treaty allows inside State A's territory. Every check that deploys inspectors or equipment requires bargaining power which the game illustrates as <b>${s.keys} permission keys</b>.</div>
         <div style="margin-top:8px">${Array.from({length: s.keys}, () => '<span class="key"></span>').join('')}</div>
-        <div class="dim small" style="margin-top:8px">The more a check reveals about State A's models, data or chips, the more keys it costs. Inspections and staff interviews cost the most. Attested chip logs and proof of training maintain the confidentiality of model weights and sensitive data, so they cost less, which is a big part of why R&amp;D to develop them matters. National intelligence needs no permission at all, but its findings count as suspicion, not proof.</div></div>
+        <div class="dim small" style="margin-top:8px">The more a check reveals about State A's models, data or chips, the more keys it costs.<ul class="blt"><li>Inspections and staff interviews cost the most.</li><li>Attested chip logs and proof of training maintain the confidentiality of model weights and sensitive data, so they cost less, which is why R&amp;D to develop them is important.</li><li>National intelligence needs no permission at all, but its findings count as suspicion, not proof.</li></ul></div></div>
       <div class="pnl"><div class="t-title">${num(2)}Additional difficulties of international verification</div>
         <div class="dim small" style="margin-top:4px">When the developer is in another state, that state may have an incentive to help it hide training runs, to protect its national interest. The state controls the hardware, the infrastructure and its own people, so it can help the developer get around checks in ways a company could not manage alone.</div>
         <table class="cm rev-t diff-t" style="margin-top:8px"><tr class="cov-h"><th></th><th class="mono">At home</th><th class="mono" style="color:var(--vio)">Between countries</th></tr>
@@ -919,7 +941,7 @@ function render() {
     checks().forEach(m => {
       const c = st.coins[m.id] || 0, L = levelOf(m.id, c);
       h += `<div class="pnl chk ${L ? 'live' : ''}" style="--cc:${CC(m)}" ondragover="dOver(event,this)" ondragleave="dLeave(this)" ondrop="dDropCoin(event,'${m.id}')">
-        <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div class="c-title"><span class="tnum chk">${checks().findIndex(x => x.id === m.id) + 1}</span>${m.name}${readiness(m)}</div><button class="showme" onclick="zoomShow('${m.id}')">Show me ↑</button><details class="more" data-k="${m.id}"><summary>Explanation</summary><div class="dim small">${m.one}</div></details></div>
+        <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div class="c-title"><span class="tnum chk">${checks().findIndex(x => x.id === m.id) + 1}</span>${m.name}${readiness(m)}</div><button class="showme" onclick="zoomShow('${m.id}')">Show me ↑</button><details class="more" data-k="${m.id}"><summary>Explanation</summary><div class="dim small">${rich(m.one)}</div></details></div>
         <button class="cbtn" onclick="remCoin('${m.id}')" aria-label="Take a coin back from ${m.name}">−</button><button class="cbtn" onclick="addCoin('${m.id}')" style="color:var(--blu)" aria-label="Add a coin to ${m.name}">+</button></div>
         <div>${track(m, c)}</div></div>`;
     });
@@ -1109,7 +1131,7 @@ function introShow(was) {
     <p style="margin:16px 0 0">The AI developer in this simulation has trained a model on <b>10 chips</b>.</p>`, dir);
   else if (n === 9) introSwap(`${head('The Actors')}<p class="dim" style="margin:0 0 16px">This simulation involves two actors:</p>
     <div class="duo">
-      <div class="pnl amb">${I.prover()}<div class="t-title">AI developer</div><p class="small dim" style="margin:6px 0 0">Has developed a model with 10 chips (exceeding the 5-chip threshold). It must comply with the rules but has an incentive to under-declare the size of the run, if that is worth the cost and risk, because it would then escape the additional notification and disclosure obligations.</p></div>
+      <div class="pnl amb">${I.prover()}<div class="t-title">AI developer</div><p class="small dim" style="margin:6px 0 0">Has developed a model with 10 chips (exceeding the 5-chip threshold) but is incentivised to under-declare the size of the run to avoid legal obligations.</p></div>
       <div class="pnl blu">${I.verifier()}<div class="t-title">Regulator</div><p class="small dim" style="margin:6px 0 0">Must ensure the developers are in compliance with the regulations and tighten verification methods to do so.</p></div>
     </div>`, dir);
   else introSwap(`${head('The Stages')}<p class="dim" style="margin:0 0 18px">You will first play the developer, which has an incentive to under-report compute and circumvent regulations. Then, you step into the shoes of the regulator, which has to enforce the rules. You first try to enforce a compute threshold locally, then you verify compute internationally.</p>

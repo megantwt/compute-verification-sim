@@ -69,7 +69,10 @@ CHECKS = [
         "ready_note": "Ansari (2026) rates attestation of training runs in trusted execution environments (V1) and FlexHEG guarantee processors (V3) as requiring R&D. Baker et al. (2025) note on-chip mechanisms pose unsolved technical problems.",
         "source": "On-chip layer, Baker et al. (2025); Ansari (2026), V1 and V3",
         "one": "The chip keeps sealed logs of its work and can prove claims in a trusted execution environment, or a FlexHEG guarantee processor. This allows information like total training compute to be reported without revealing the model, its weights or its data.",
-        "limits": "Not all chips can do this: only chips with the required hardware can seal their logs. Furthermore, the seals can still be tampered with. An attacker could work out a chip's secret key from physical clues such as its power use (a side-channel attack), or a state could help the developer tamper with its chips. Seals also only help with logs that are submitted to the regulator (in other words, a regulator cannot detect a run that was never disclosed).",
+        "limits": ("- Only chips with the required hardware can seal their logs.\n"
+                   "- Furthermore, the seals can still be tampered with.\n"
+                   "  - An attacker could work out a chip's secret key from physical clues such as its power use (a side-channel attack), or a state could help the developer tamper with its chips.\n"
+                   "  - Seals also only help with logs that are submitted to the regulator."),
         "steps": ["Not funded", "On 1 in 3 chips", "On 2 in 3 chips", "On every chip"],
         "dev_help": "Pay to build governance-grade attestation into chips. This needs R&D: development fails 1 time in 3, and you only find out when the audit runs.",
         "step_help": [
@@ -92,7 +95,9 @@ CHECKS = [
         "reveals": "Only the claim",
         "ready_note": "Ansari (2026) rates proof of training and proof of learning as requiring R&D (V2), building on Shavit (2023).",
         "source": "Shavit (2023); Ansari (2026), V2",
-        "one": "During training, chips will log which model they are training and the data they used. This is akin to taking snapshots as the model is being trained. A regulator can rerun small, random parts of the training run to confirm that the declared run matches the snapshots. This also allows the regulator to match up separate runs that actually trained the same model, since the snapshots will show a run that continues from the exact state that a separate run left off.",
+        "one": ("During training, chips will log which model they are training and the data they used.\n"
+                "- A regulator can rerun small, random parts of the training run to confirm that the declared run matches the snapshots.\n"
+                "- This also allows the regulator to match up separate runs that actually trained the same model."),
         "limits": "The protocols are still nascent, and replaying pieces needs a computer cluster both sides trust.",
         "steps": ["Not funded", "On 1 in 3 chips", "On 2 in 3 chips", "On every chip"],
         "dev_help": "Pay to develop proof of training. This needs R&D: development fails 1 time in 3, and you only find out when the audit runs.",
@@ -121,7 +126,7 @@ CHECKS = [
         "steps": ["Not funded", "Basic meters", "Calibrated meters", "Precision meters"],
         "step_help": [
             "",
-            "Basic meters allow regulators to notice when extra chips draw more power. Since the meters are not as finely calibrated, extra workloads are only discovered if significant. In this simulation, they only pick up on it reliably if 3 undeclared chips are drawing power.",
+            "Basic meters allow regulators to notice when extra chips draw more power. Since the meters are not as finely calibrated, they only detect it reliably if 3 undeclared chips are deployed.",
             "Calibrated meters pick up smaller changes in power drawn. Since precision is higher, 2 undeclared chips can trigger the regulators to pay more attention.",
             "Precision meters allow even 1 undeclared chip to alert regulators.",
         ],
@@ -183,7 +188,7 @@ CHECKS = [
 
 TRICKS = [
     {"id": "split", "short": "Split the run", "name": "Split the run", "icon": "ti-scissors", "subgoal": "1A", "people": 1,
-     "one": "Develop the model with the same training run, but declare these chips as separate, smaller runs. No current verification method can tell that two declared runs are actually part of a larger combined run.",
+     "one": "Develop the model with the same training run, but declare these chips as separate, smaller runs.",
      "green": "Every log for these chips is genuine. The chips really did run, and their logs say so honestly. The trick is in how the work is described: one big training run is declared as two smaller runs.",
      "red": "Nothing deployable today can tell that two declared runs are really one. In the future, proof of training could: chips would fingerprint the model as it trains, showing the second run picks up exactly where the first one stopped. Each chip here also adds one more person who knows.",
      "crowd": 3,

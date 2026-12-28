@@ -610,13 +610,14 @@ canvas.dcz { cursor: pointer; }
 .brief-ill { margin-top: 6px; align-items: center; } .brief-ill svg { flex: none; }
 
 .cl-h { font-weight: 500; color: var(--txt); margin: 18px 0 6px; }
+/* A short bullet list inside a paragraph of wording (written by hand in game.js, or by rich() from '- ' lines). */
+.blt { margin: 4px 0 0; padding-left: 18px; } .blt li { margin: 3px 0; } .blt .blt { margin-top: 2px; }
 .cl { margin: 0; padding-left: 22px; }
 .cl li { padding: 6px 0; }
 .cl li > span:first-child { display: block; }
 .cl li b { font-weight: 500; }
 .cl li .row-b { display: inline-flex; margin-top: 4px; }
 .cl-ex p { margin: 0 0 8px; }
-.li-note { display: block; margin: 6px 0 0 14px; padding-left: 10px; border-left: 1px solid var(--line); font-style: italic; font-size: var(--fs-small) !important; color: var(--dim); }
 .cm td .b5 { justify-content: center; }
 .cm-w { font-size: var(--fs-small) !important; color: var(--dim); margin-top: 3px; }
 .seg button.dsc-dom.on { background: color-mix(in oklab, var(--blu) 22%, transparent) !important; color: var(--blu) !important; border-color: var(--blu) !important; }
@@ -694,7 +695,7 @@ button, a, summary, .grp, .bin, .term { touch-action: manipulation; }
   .dcz-capbar .seg { display: flex; } .dcz-capbar .seg button { flex: 1; min-height: 42px; }
   .dcz-bar { flex-wrap: wrap; justify-content: space-between; } .dcz-b { min-height: 44px; white-space: nowrap; } #dcz[data-mode="brief"] canvas { touch-action: pan-y; }
   .dcz-bar #dcz-lv { flex: 1 1 100%; }
-  #dcz-panel { display: block; margin-top: 12px; } #dcz-panel p { margin: 0 0 10px; }
+  #dcz-panel { display: block; margin-top: 12px; } #dcz-panel p, #dcz-panel .zp-note { margin: 0 0 10px; }
   .zp-s { padding-left: 12px; border-left: 2px solid var(--line-ui); min-height: 3.2em; } .zp-s.on { border-color: #F0997B; }
   .zp-l { display: flex; gap: 10px; margin: 8px 0; color: var(--dim); } .zp-l b { color: var(--txt); font-weight: 550; display: block; }
   .zp-n { flex: none; width: 24px; height: 24px; border: 1.5px solid; border-radius: 50%; display: grid; place-items: center; font-weight: 600; }
